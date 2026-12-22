@@ -62,6 +62,14 @@ class Resume(Base):
     )
     template_id: Mapped[str] = mapped_column(String(32), default="classic", nullable=False)
     language: Mapped[str] = mapped_column(String(8), default="en", nullable=False)
+    # Keep design and photo in the same versioned JSON payload as the resume text.
+    def resume_data(self):
+        from app.schemas import ResumeData, ResumeStyleConfig
+        data = ResumeData.model_validate_json(self.content_json)
+        if data.style_config is None:
+            data.style_config = ResumeStyleConfig.legacy(self.template_id)
+        return data
+
     content_json: Mapped[str] = mapped_column(Text, nullable=False)
     source_filename: Mapped[str | None] = mapped_column(String(256), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

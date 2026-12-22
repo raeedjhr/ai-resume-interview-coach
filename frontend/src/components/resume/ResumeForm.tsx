@@ -1,3 +1,4 @@
+import { labels } from './design'
 import {
   ChevronDown,
   ChevronRight,
@@ -48,15 +49,20 @@ function AssistButtons({
       ) : (
         <>
           <button type="button" disabled={!!busyKey} onClick={() => onRun('strengthen')} className={btnCls}>
-            <Sparkles className="w-3 h-3" /> Make Stronger
+            <Sparkles className="w-3 h-3" /> {language === 'ms' ? 'Mantapkan' : 'Make Stronger'}
           </button>
           <button type="button" disabled={!!busyKey} onClick={() => onRun('shorten')} className={btnCls}>
-            <Wand2 className="w-3 h-3" /> Shorten
+            <Wand2 className="w-3 h-3" /> {language === 'ms' ? 'Ringkaskan' : 'Shorten'}
           </button>
           <button type="button" disabled={!!busyKey} onClick={() => onRun('quantify')} className={btnCls}>
-            % Quantify Impact
+            {language === 'ms' ? '% Ukur Impak' : '% Quantify Impact'}
           </button>
-          <button type="button" disabled={!!busyKey} onClick={() => onRun(translateAction)} className={btnCls}>
+          <button
+            type="button"
+            disabled={!!busyKey}
+            onClick={() => onRun(translateAction)}
+            className={btnCls}
+          >
             <Languages className="w-3 h-3" /> {translateLabel}
           </button>
         </>
@@ -98,7 +104,7 @@ export function ResumeForm({
     sectionType: string,
     action: AssistAction,
     content: string | string[],
-    apply: (result: string | string[]) => void
+    apply: (result: string | string[]) => void,
   ) => {
     if (!resumeId) {
       toast('Save the resume first to use AI Assist.', 'info')
@@ -119,7 +125,7 @@ export function ResumeForm({
         res.placeholders_added.length > 0
           ? `Updated! Review placeholders: ${res.placeholders_added.join(', ')}`
           : res.explanation || 'Section polished with AI!',
-        'success'
+        'success',
       )
     } catch (e) {
       toast(e instanceof Error ? e.message : 'AI assist failed.', 'error')
@@ -136,7 +142,7 @@ export function ResumeForm({
         className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-zinc-100"
       >
         {openSections[key] ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-        {title}
+        {language === 'ms' ? (key === 'contact' ? 'Maklumat Hubungan' : labels[key]?.[1] || title) : title}
         {count !== undefined && (
           <span className="text-[11px] font-normal px-1.5 py-0.5 rounded-full bg-slate-200/70 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300">
             {count}
@@ -152,7 +158,7 @@ export function ResumeForm({
           }}
           className="inline-flex items-center gap-1 text-xs font-medium text-teal-600 dark:text-teal-400 hover:underline"
         >
-          <Plus className="w-3.5 h-3.5" /> Add
+          <Plus className="w-3.5 h-3.5" /> {language === 'ms' ? 'Tambah' : 'Add'}
         </button>
       )}
     </div>
@@ -162,7 +168,9 @@ export function ResumeForm({
     <div className="space-y-3.5 pb-10">
       {undoSnapshot && (
         <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-xs">
-          <span className="text-teal-800 dark:text-teal-200">Last AI rewrite applied.</span>
+          <span className="text-teal-800 dark:text-teal-200">
+            {language === 'ms' ? 'Suntingan AI digunakan.' : 'Last AI rewrite applied.'}
+          </span>
           <button
             type="button"
             onClick={() => {
@@ -172,7 +180,7 @@ export function ResumeForm({
             }}
             className="inline-flex items-center gap-1 font-semibold text-teal-700 dark:text-teal-300 hover:underline"
           >
-            <Undo2 className="w-3.5 h-3.5" /> Undo
+            <Undo2 className="w-3.5 h-3.5" /> {language === 'ms' ? 'Buat asal' : 'Undo'}
           </button>
         </div>
       )}
@@ -183,25 +191,35 @@ export function ResumeForm({
         {openSections.contact && (
           <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Full Name</label>
+              <label className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                {language === 'ms' ? 'Nama Penuh' : 'Full Name'}
+              </label>
               <input
                 className={inputCls}
                 value={data.contact.full_name}
-                onChange={(e) => onChange({ ...data, contact: { ...data.contact, full_name: e.target.value } })}
+                onChange={(e) =>
+                  onChange({ ...data, contact: { ...data.contact, full_name: e.target.value } })
+                }
                 placeholder="Aisyah Rahman"
               />
             </div>
             <div>
-              <label className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Target Headline</label>
+              <label className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                {language === 'ms' ? 'Jawatan Sasaran' : 'Target Headline'}
+              </label>
               <input
                 className={inputCls}
                 value={data.contact.headline}
-                onChange={(e) => onChange({ ...data, contact: { ...data.contact, headline: e.target.value } })}
+                onChange={(e) =>
+                  onChange({ ...data, contact: { ...data.contact, headline: e.target.value } })
+                }
                 placeholder="Frontend Software Engineer"
               />
             </div>
             <div>
-              <label className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Email</label>
+              <label className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                {language === 'ms' ? 'E-mel' : 'Email'}
+              </label>
               <input
                 className={inputCls}
                 value={data.contact.email}
@@ -210,7 +228,9 @@ export function ResumeForm({
               />
             </div>
             <div>
-              <label className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Phone</label>
+              <label className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                {language === 'ms' ? 'Telefon' : 'Phone'}
+              </label>
               <input
                 className={inputCls}
                 value={data.contact.phone}
@@ -219,11 +239,15 @@ export function ResumeForm({
               />
             </div>
             <div>
-              <label className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Location</label>
+              <label className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                {language === 'ms' ? 'Lokasi' : 'Location'}
+              </label>
               <input
                 className={inputCls}
                 value={data.contact.location}
-                onChange={(e) => onChange({ ...data, contact: { ...data.contact, location: e.target.value } })}
+                onChange={(e) =>
+                  onChange({ ...data, contact: { ...data.contact, location: e.target.value } })
+                }
                 placeholder="Kuala Lumpur, Malaysia"
               />
             </div>
@@ -232,7 +256,9 @@ export function ResumeForm({
               <input
                 className={inputCls}
                 value={data.contact.linkedin}
-                onChange={(e) => onChange({ ...data, contact: { ...data.contact, linkedin: e.target.value } })}
+                onChange={(e) =>
+                  onChange({ ...data, contact: { ...data.contact, linkedin: e.target.value } })
+                }
                 placeholder="linkedin.com/in/yourname"
               />
             </div>
@@ -250,7 +276,9 @@ export function ResumeForm({
               <input
                 className={inputCls}
                 value={data.contact.portfolio}
-                onChange={(e) => onChange({ ...data, contact: { ...data.contact, portfolio: e.target.value } })}
+                onChange={(e) =>
+                  onChange({ ...data, contact: { ...data.contact, portfolio: e.target.value } })
+                }
                 placeholder="yourname.dev"
               />
             </div>
@@ -268,7 +296,11 @@ export function ResumeForm({
               className={inputCls}
               value={data.summary}
               onChange={(e) => onChange({ ...data, summary: e.target.value })}
-              placeholder="Write a concise 2–3 sentence pitch tailored to your target role..."
+              placeholder={
+                language === 'ms'
+                  ? 'Ringkaskan profil anda dalam 2–3 ayat...'
+                  : 'Write a concise 2–3 sentence pitch tailored to your target role...'
+              }
             />
             <AssistButtons
               busyKey={busyKey}
@@ -302,12 +334,16 @@ export function ResumeForm({
                 bullets: [''],
               },
             ],
-          })
+          }),
         )}
         {openSections.experience && (
           <div className="p-3.5 space-y-4">
             {data.experience.length === 0 && (
-              <p className="text-xs text-slate-500 dark:text-zinc-400">No experience added yet. Click + Add above.</p>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">
+                {language === 'ms'
+                  ? 'Klik + Tambah untuk memasukkan pengalaman.'
+                  : 'No experience added yet. Click + Add above.'}
+              </p>
             )}
             {data.experience.map((exp, idx) => {
               const updateExp = (patch: Partial<typeof exp>) => {
@@ -326,7 +362,9 @@ export function ResumeForm({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onChange({ ...data, experience: data.experience.filter((_, i) => i !== idx) })}
+                      onClick={() =>
+                        onChange({ ...data, experience: data.experience.filter((_, i) => i !== idx) })
+                      }
                       className="text-slate-400 hover:text-red-500 p-1"
                       title="Remove role"
                     >
@@ -336,26 +374,26 @@ export function ResumeForm({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
                       className={inputCls}
-                      placeholder="Role / Job Title"
+                      placeholder={language === 'ms' ? 'Jawatan' : 'Role / Job Title'}
                       value={exp.role}
                       onChange={(e) => updateExp({ role: e.target.value })}
                     />
                     <input
                       className={inputCls}
-                      placeholder="Company"
+                      placeholder={language === 'ms' ? 'Syarikat' : 'Company'}
                       value={exp.company}
                       onChange={(e) => updateExp({ company: e.target.value })}
                     />
                     <input
                       className={inputCls}
-                      placeholder="Start (e.g. Jan 2023)"
+                      placeholder={language === 'ms' ? 'Mula (cth. Jan 2023)' : 'Start (e.g. Jan 2023)'}
                       value={exp.start_date}
                       onChange={(e) => updateExp({ start_date: e.target.value })}
                     />
                     <div className="flex items-center gap-2">
                       <input
                         className={inputCls}
-                        placeholder="End (e.g. Present)"
+                        placeholder={language === 'ms' ? 'Tamat (cth. Kini)' : 'End (e.g. Present)'}
                         disabled={exp.is_current}
                         value={exp.is_current ? 'Present' : exp.end_date}
                         onChange={(e) => updateExp({ end_date: e.target.value })}
@@ -366,13 +404,13 @@ export function ResumeForm({
                           checked={exp.is_current}
                           onChange={(e) => updateExp({ is_current: e.target.checked })}
                         />
-                        Current
+                        {language === 'ms' ? 'Semasa' : 'Current'}
                       </label>
                     </div>
                   </div>
                   <div>
                     <label className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
-                      Impact Bullets (one per line)
+                      {language === 'ms' ? 'Pencapaian (satu setiap baris)' : 'Impact Bullets (one per line)'}
                     </label>
                     <textarea
                       rows={4}
@@ -391,7 +429,7 @@ export function ResumeForm({
                           'experience_bullets',
                           action,
                           exp.bullets.filter((b) => b.trim()),
-                          (res) => updateExp({ bullets: Array.isArray(res) ? res : res.split('\n') })
+                          (res) => updateExp({ bullets: Array.isArray(res) ? res : res.split('\n') }),
                         )
                       }
                     />
@@ -412,7 +450,7 @@ export function ResumeForm({
               ...data.projects,
               { id: newItemId('proj'), name: '', role: '', tech_stack: [], url: '', date: '', bullets: [''] },
             ],
-          })
+          }),
         )}
         {openSections.projects && (
           <div className="p-3.5 space-y-4">
@@ -433,7 +471,9 @@ export function ResumeForm({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onChange({ ...data, projects: data.projects.filter((_, i) => i !== idx) })}
+                      onClick={() =>
+                        onChange({ ...data, projects: data.projects.filter((_, i) => i !== idx) })
+                      }
                       className="text-slate-400 hover:text-red-500 p-1"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -442,15 +482,27 @@ export function ResumeForm({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
                       className={inputCls}
-                      placeholder="Project Name"
+                      placeholder={language === 'ms' ? 'Nama projek' : 'Project Name'}
                       value={proj.name}
                       onChange={(e) => updateProj({ name: e.target.value })}
                     />
                     <input
                       className={inputCls}
-                      placeholder="Year / Date"
+                      placeholder={language === 'ms' ? 'Tahun / Tarikh' : 'Year / Date'}
                       value={proj.date}
                       onChange={(e) => updateProj({ date: e.target.value })}
+                    />
+                    <input
+                      className={inputCls}
+                      placeholder="URL"
+                      value={proj.url}
+                      onChange={(e) => updateProj({ url: e.target.value })}
+                    />
+                    <input
+                      className={inputCls}
+                      placeholder={language === 'ms' ? 'Peranan' : 'Role'}
+                      value={proj.role}
+                      onChange={(e) => updateProj({ role: e.target.value })}
                     />
                     <input
                       className={`${inputCls} sm:col-span-2`}
@@ -469,7 +521,11 @@ export function ResumeForm({
                   <textarea
                     rows={3}
                     className={inputCls}
-                    placeholder="Key outcomes (one bullet per line)"
+                    placeholder={
+                      language === 'ms'
+                        ? 'Hasil utama (satu setiap baris)'
+                        : 'Key outcomes (one bullet per line)'
+                    }
                     value={proj.bullets.join('\n')}
                     onChange={(e) => updateProj({ bullets: e.target.value.split('\n') })}
                   />
@@ -483,7 +539,7 @@ export function ResumeForm({
                         'project_bullets',
                         action,
                         proj.bullets.filter((b) => b.trim()),
-                        (res) => updateProj({ bullets: Array.isArray(res) ? res : res.split('\n') })
+                        (res) => updateProj({ bullets: Array.isArray(res) ? res : res.split('\n') }),
                       )
                     }
                   />
@@ -500,7 +556,7 @@ export function ResumeForm({
           onChange({
             ...data,
             skills: [...data.skills, { id: newItemId('skill'), category: '', items: [] }],
-          })
+          }),
         )}
         {openSections.skills && (
           <div className="p-3.5 space-y-2.5">
@@ -514,7 +570,7 @@ export function ResumeForm({
                 <div key={cat.id} className="grid grid-cols-[130px_1fr_auto] gap-2 items-center">
                   <input
                     className={inputCls}
-                    placeholder="Category"
+                    placeholder={language === 'ms' ? 'Kategori' : 'Category'}
                     value={cat.category}
                     onChange={(e) => updateCat({ category: e.target.value })}
                   />
@@ -564,7 +620,7 @@ export function ResumeForm({
                 highlights: [],
               },
             ],
-          })
+          }),
         )}
         {openSections.education && (
           <div className="p-3.5 space-y-3">
@@ -575,14 +631,19 @@ export function ResumeForm({
                 onChange({ ...data, education: next })
               }
               return (
-                <div key={edu.id} className="p-3 rounded-lg border border-slate-200/80 dark:border-zinc-700 space-y-2">
+                <div
+                  key={edu.id}
+                  className="p-3 rounded-lg border border-slate-200/80 dark:border-zinc-700 space-y-2"
+                >
                   <div className="flex justify-between">
                     <span className="text-xs font-semibold text-slate-700 dark:text-zinc-200">
                       {edu.institution || `Education #${idx + 1}`}
                     </span>
                     <button
                       type="button"
-                      onClick={() => onChange({ ...data, education: data.education.filter((_, i) => i !== idx) })}
+                      onClick={() =>
+                        onChange({ ...data, education: data.education.filter((_, i) => i !== idx) })
+                      }
                       className="text-slate-400 hover:text-red-500"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -591,27 +652,51 @@ export function ResumeForm({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
                       className={inputCls}
-                      placeholder="Institution"
+                      placeholder={language === 'ms' ? 'Institusi' : 'Institution'}
                       value={edu.institution}
                       onChange={(e) => updateEdu({ institution: e.target.value })}
                     />
                     <input
                       className={inputCls}
-                      placeholder="Degree (e.g. BSc Computer Science)"
+                      placeholder={
+                        language === 'ms'
+                          ? 'Kelayakan (cth. SPM, STPM, Ijazah)'
+                          : 'Degree (e.g. BSc Computer Science)'
+                      }
                       value={edu.degree}
                       onChange={(e) => updateEdu({ degree: e.target.value })}
                     />
                     <input
                       className={inputCls}
-                      placeholder="Dates (e.g. 2019 – 2022)"
-                      value={edu.start_date && edu.end_date ? `${edu.start_date}` : edu.start_date}
+                      placeholder={language === 'ms' ? 'Tarikh mula' : 'Start date'}
+                      value={edu.start_date}
                       onChange={(e) => updateEdu({ start_date: e.target.value })}
                     />
                     <input
                       className={inputCls}
-                      placeholder="GPA (optional)"
+                      placeholder="CGPA"
                       value={edu.gpa}
                       onChange={(e) => updateEdu({ gpa: e.target.value })}
+                    />
+                    <input
+                      className={inputCls}
+                      placeholder={language === 'ms' ? 'Tarikh tamat' : 'End date'}
+                      value={edu.end_date}
+                      onChange={(e) => updateEdu({ end_date: e.target.value })}
+                    />
+                    <input
+                      className={inputCls}
+                      placeholder={language === 'ms' ? 'Bidang pengajian' : 'Field of study'}
+                      value={edu.field_of_study}
+                      onChange={(e) => updateEdu({ field_of_study: e.target.value })}
+                    />
+                    <textarea
+                      className={inputCls}
+                      placeholder={
+                        language === 'ms' ? 'MUET, SPM / STPM, pencapaian' : 'MUET, SPM / STPM, highlights'
+                      }
+                      value={edu.highlights.join('\n')}
+                      onChange={(e) => updateEdu({ highlights: e.target.value.split('\n') })}
                     />
                   </div>
                 </div>
@@ -630,7 +715,7 @@ export function ResumeForm({
               ...data.certifications,
               { id: newItemId('cert'), name: '', issuer: '', date: '', credential_url: '' },
             ],
-          })
+          }),
         )}
         {openSections.certifications && (
           <div className="p-3.5 space-y-2">
@@ -644,19 +729,19 @@ export function ResumeForm({
                 <div key={cert.id} className="grid grid-cols-[1fr_110px_70px_auto] gap-2 items-center">
                   <input
                     className={inputCls}
-                    placeholder="Certification Name"
+                    placeholder={language === 'ms' ? 'Nama sijil' : 'Certification Name'}
                     value={cert.name}
                     onChange={(e) => updateCert({ name: e.target.value })}
                   />
                   <input
                     className={inputCls}
-                    placeholder="Issuer"
+                    placeholder={language === 'ms' ? 'Penganjur' : 'Issuer'}
                     value={cert.issuer}
                     onChange={(e) => updateCert({ issuer: e.target.value })}
                   />
                   <input
                     className={inputCls}
-                    placeholder="Year"
+                    placeholder={language === 'ms' ? 'Tahun' : 'Year'}
                     value={cert.date}
                     onChange={(e) => updateCert({ date: e.target.value })}
                   />

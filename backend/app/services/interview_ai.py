@@ -64,7 +64,7 @@ async def generate_opening_question(
     )
     user_prompt = (
         f"TARGET JOB DESCRIPTION:\n{job_description[:8000] or 'General role alignment'}\n\n"
-        f"CANDIDATE RESUME:\n{resume.model_dump_json(indent=2)[:10000]}"
+        f"CANDIDATE RESUME:\n{resume.prompt_json()[:10000]}"
     )
     out = await client.generate_structured(system_prompt, user_prompt, OpeningQuestionLLMOutput, temperature=0.55)
     return out.question.strip()
@@ -130,7 +130,7 @@ async def evaluate_turn_and_generate_next(
     user_prompt = (
         f"RECENT TRANSCRIPT:\n{transcript}\n\n"
         f"JOB DESCRIPTION:\n{job_description[:6000] or 'General'}\n\n"
-        f"CANDIDATE RESUME:\n{resume.model_dump_json(indent=2)[:8000]}"
+        f"CANDIDATE RESUME:\n{resume.prompt_json()[:8000]}"
     )
     decision = await client.generate_structured(system_prompt, user_prompt, InterviewTurnDecision, temperature=0.5)
     if not can_followup:
@@ -156,7 +156,7 @@ async def generate_hint(
     user_prompt = (
         f"CURRENT INTERVIEW QUESTION:\n{question}\n\n"
         f"JOB DESCRIPTION:\n{job_description[:4000] or 'General'}\n\n"
-        f"CANDIDATE RESUME:\n{resume.model_dump_json(indent=2)[:8000]}"
+        f"CANDIDATE RESUME:\n{resume.prompt_json()[:8000]}"
     )
     return await client.generate_structured(system_prompt, user_prompt, InterviewHintResponse, temperature=0.4)
 
@@ -203,7 +203,7 @@ async def generate_scorecard(
     user_prompt = (
         f"Q&A PAIRS:\n{json.dumps(pairs, ensure_ascii=False, indent=2)[:14000]}\n\n"
         f"JOB DESCRIPTION:\n{job_description[:6000] or 'General'}\n\n"
-        f"CANDIDATE RESUME:\n{resume.model_dump_json(indent=2)[:10000]}"
+        f"CANDIDATE RESUME:\n{resume.prompt_json()[:10000]}"
     )
     scorecard = await client.generate_structured(system_prompt, user_prompt, InterviewScorecard, temperature=0.25)
 

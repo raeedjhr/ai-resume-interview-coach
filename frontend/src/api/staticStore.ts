@@ -1,3 +1,4 @@
+import { styleFor } from '../components/resume/design'
 import type {
   ATSReport,
   CoverLetterRecord,
@@ -180,6 +181,7 @@ export function loadDB(): StaticDB {
     localStorage.setItem(AUTO_SEED_KEY, '1')
     saveDB(db)
   }
+  for (const r of db.resumes) r.content.style_config = styleFor(r.content, r.template_id)
   return db
 }
 
@@ -245,6 +247,31 @@ export function seedDemoIntoDB(db: StaticDB): {
   const now = new Date().toISOString()
 
   const baseData: ResumeData = {
+    languages: [
+      { id: 'bm', language: 'Bahasa Melayu', proficiency: 'Native' },
+      { id: 'en', language: 'English', proficiency: 'MUET Band 5' },
+    ],
+    personal_details: { notice_period: '1 month', availability: 'By agreement', transport: 'Own car' },
+    references_on_request: true,
+    references: [
+      {
+        id: 'ref1',
+        name: 'Nur Hana',
+        title: 'Engineering Manager',
+        company: 'Kinetix Digital',
+        email: 'hana@example.com',
+        phone: '',
+      },
+    ],
+    awards: [
+      {
+        id: 'award1',
+        title: 'Innovation Challenge',
+        issuer: 'Universiti Malaya',
+        date: '2021',
+        description: 'Finalist',
+      },
+    ],
     contact: {
       full_name: 'Aisyah Rahman',
       headline: 'Frontend & Full-Stack Software Engineer',
@@ -339,7 +366,10 @@ export function seedDemoIntoDB(db: StaticDB): {
         start_date: '2019',
         end_date: '2022',
         gpa: '3.81 / 4.00',
-        highlights: ["Dean's List (5 semesters)", 'Final Year Project: Real-time Queue Analytics for Campus Clinics'],
+        highlights: [
+          "Dean's List (5 semesters)",
+          'Final Year Project: Real-time Queue Analytics for Campus Clinics',
+        ],
       },
     ],
     certifications: [
@@ -414,7 +444,12 @@ export function seedDemoIntoDB(db: StaticDB): {
       'Mobile-First',
       'Bilingual EN/BM',
     ],
-    missing_keywords: ['GraphQL', 'A/B Experimentation', 'CLS Optimization', 'State Management (Redux/Zustand)'],
+    missing_keywords: [
+      'GraphQL',
+      'A/B Experimentation',
+      'CLS Optimization',
+      'State Management (Redux/Zustand)',
+    ],
     bullet_suggestions: [
       {
         section: 'experience',
@@ -423,7 +458,8 @@ export function seedDemoIntoDB(db: StaticDB): {
           'Built and maintained customer-facing checkout and merchant onboarding flows in React, TypeScript, and Tailwind CSS.',
         suggested:
           'Engineered mobile-first merchant onboarding and checkout flows in React & TypeScript serving [N daily users], improving completion rate by [X%].',
-        reason: "Adds scale and conversion outcome placeholders aligned with Grab's high-traffic merchant platform.",
+        reason:
+          "Adds scale and conversion outcome placeholders aligned with Grab's high-traffic merchant platform.",
       },
       {
         section: 'experience',
@@ -618,6 +654,13 @@ export function seedDemoIntoDB(db: StaticDB): {
   const petronasWsId = allocId(db)
   const petronasTailoredId = allocId(db)
   const petronasTailored: ResumeData = JSON.parse(JSON.stringify(baseData)) as ResumeData
+  petronasTailored.personal_details = {
+    notice_period: '1 bulan',
+    availability: 'Boleh dirunding',
+    transport: 'Kereta sendiri',
+  }
+  petronasTailored.languages![0].proficiency = 'Bahasa Ibunda'
+  petronasTailored.references_on_request = false
   petronasTailored.contact.headline = 'Penganalisis Data & Jurutera Web | SQL, Python & Visualisasi Data'
   petronasTailored.summary =
     'Graduan Sains Komputer (PNGK 3.81) dengan pengalaman lebih 3 tahun membangunkan papan pemuka analitik, menulis pertanyaan SQL dan skrip Python (Pandas), serta membentangkan laporan KPI mingguan kepada pihak pengurusan. Fasih berkomunikasi dalam Bahasa Melayu dan Bahasa Inggeris.'
@@ -654,7 +697,16 @@ export function seedDemoIntoDB(db: StaticDB): {
         impact_metrics: 79,
         formatting_clarity: 86,
       },
-      matched_keywords: ['SQL', 'Python', 'Pandas', 'Analisis Data', 'KPI', 'Bahasa Melayu', 'Sains Komputer', 'Chart.js'],
+      matched_keywords: [
+        'SQL',
+        'Python',
+        'Pandas',
+        'Analisis Data',
+        'KPI',
+        'Bahasa Melayu',
+        'Sains Komputer',
+        'Chart.js',
+      ],
       missing_keywords: ['Power BI', 'Tableau', 'Pemodelan Statistik', 'ETL Pipeline'],
       bullet_suggestions: [
         {

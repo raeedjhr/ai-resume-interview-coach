@@ -38,6 +38,11 @@ def seed_demo_data(db: Session) -> dict:
 
     # 1. Master Base Resume (Aisyah Rahman)
     base_resume_data = ResumeData(
+        languages=[dict(id="bm",language="Bahasa Melayu",proficiency="Native"),dict(id="en",language="English",proficiency="MUET Band 5")],
+        personal_details=dict(notice_period="1 month",availability="By agreement",transport="Own car"),
+        references_on_request=True,
+        references=[dict(name="Nur Hana",title="Engineering Manager",company="Kinetix Digital",email="hana@example.com")],
+        awards=[dict(title="Innovation Challenge",issuer="Universiti Malaya",date="2021",description="Finalist")],
         contact=ContactInfo(
             full_name="Aisyah Rahman",
             headline="Frontend & Full-Stack Software Engineer",
@@ -402,6 +407,9 @@ def seed_demo_data(db: Session) -> dict:
     db.flush()
 
     petronas_tailored_data = base_resume_data.model_copy(deep=True)
+    petronas_tailored_data.personal_details.notice_period = "1 bulan"
+    petronas_tailored_data.languages[0].proficiency = "Bahasa Ibunda"
+    petronas_tailored_data.references_on_request = False
     petronas_tailored_data.contact.headline = "Penganalisis Data & Jurutera Web | SQL, Python & Visualisasi Data"
     petronas_tailored_data.summary = (
         "Graduan Sains Komputer (PNGK 3.81) dengan pengalaman lebih 3 tahun membangunkan papan pemuka analitik, "

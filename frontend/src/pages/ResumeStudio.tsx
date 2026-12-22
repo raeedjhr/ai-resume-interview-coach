@@ -1,3 +1,5 @@
+import { Design, Extras } from '../components/resume/DesignPanel'
+import { styleFor } from '../components/resume/design'
 import { BarChart3, Edit3, Loader2, Save, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
@@ -31,7 +33,7 @@ export function ResumeStudio() {
     toast,
   } = useApp()
 
-  const [leftTab, setLeftTab] = useState<'editor' | 'ats' | 'tailor'>('editor')
+  const [leftTab, setLeftTab] = useState<'editor' | 'design' | 'ats' | 'tailor'>('editor')
   const [resumeData, setResumeData] = useState<ResumeData>(createEmptyResumeData())
   const [resumeTitle, setResumeTitle] = useState('Untitled Resume')
   const [templateId, setTemplateId] = useState<TemplateId>('modern')
@@ -46,6 +48,11 @@ export function ResumeStudio() {
   const [tailorLoading, setTailorLoading] = useState(false)
   const [applyingTailor, setApplyingTailor] = useState(false)
 
+  const change = (next: ResumeData) => {
+    setResumeData(next)
+    setDirty(true)
+  }
+  const bm = language === 'ms'
   // Pick initial resume if none selected
   useEffect(() => {
     if (!activeResumeId && resumes.length > 0) {
@@ -58,7 +65,8 @@ export function ResumeStudio() {
     if (!activeResumeId) return
     const rec = resumes.find((r) => r.id === activeResumeId)
     if (rec) {
-      setResumeData(rec.content)
+      setResumeData({ ...rec.content, style_config: styleFor(rec.content, rec.template_id) })
+      setTailorResult(null)
       setResumeTitle(rec.title)
       setTemplateId(rec.template_id)
       setLanguage(rec.language)
@@ -152,7 +160,11 @@ export function ResumeStudio() {
     setLeftTab('tailor')
     setTailorLoading(true)
     try {
-      const res = await api.tailorResume(activeWorkspaceId, workspaceDetail?.base_resume_id ?? activeResumeId, 'auto')
+      const res = await api.tailorResume(
+        activeWorkspaceId,
+        activeResumeId ?? workspaceDetail?.base_resume_id ?? null,
+        'auto',
+      )
       setTailorResult(res)
       toast('Tailored diff ready for review!', 'success')
     } catch (e) {
@@ -247,9 +259,9 @@ export function ResumeStudio() {
   }
 
   return (
-    <div className="flex flex-col lg:flex-row h-full overflow-hidden">
+    <div className="flex flex-col lg:flex-row h-full overflow-auto">
       {/* Left Pane: Controls + Editor / ATS / Auto-Tailor */}
-      <div className="no-print w-full lg:w-[48%] xl:w-[46%] flex flex-col border-r border-slate-200 dark:border-zinc-800 bg-slate-50/40 dark:bg-zinc-950 h-full overflow-hidden">
+      <div className="no-print w-full lg:w-[48%] xl:w-[46%] flex flex-col border-r border-slate-200 dark:border-zinc-800 bg-slate-50/40 dark:bg-zinc-950 shrink-0 h-[75%] lg:h-full overflow-hidden">
         {/* Top Selector Bar */}
         <div className="px-4 py-3 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2 justify-between">
@@ -257,11 +269,12 @@ export function ResumeStudio() {
               <select
                 value={activeResumeId ?? ''}
                 onChange={(e) => setActiveResumeId(e.target.value ? Number(e.target.value) : null)}
-                className="rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-slate-900 dark:text-zinc-100 max-w-[230px] truncate"
+                className="rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-slate-900 dark:text-zinc-100 min-w-0 max-w-[230px] truncate"
               >
                 {resumes.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.is_base ? '★ ' : ''}{r.title}
+                    {r.is_base ? '★ ' : ''}
+                    {r.title}
                   </option>
                 ))}
               </select>
@@ -269,9 +282,9 @@ export function ResumeStudio() {
               <select
                 value={activeWorkspaceId ?? ''}
                 onChange={(e) => setActiveWorkspaceId(e.target.value ? Number(e.target.value) : null)}
-                className="rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-2.5 py-1.5 text-xs text-slate-700 dark:text-zinc-200 max-w-[210px] truncate"
+                className="rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-2.5 py-1.5 text-xs text-slate-700 dark:text-zinc-200 min-w-0 max-w-[210px] truncate"
               >
-                <option value="">No JD Paired</option>
+                <option value="">{bm ? 'Tiada padanan JD' : 'No JD Paired'}</option>
                 {workspaces.map((w) => (
                   <option key={w.id} value={w.id}>
                     JD: {w.title}
@@ -290,10 +303,24 @@ export function ResumeStudio() {
               }`}
             >
               {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              {dirty ? 'Save*' : 'Saved'}
+              {dirty ? (bm ? 'Simpan*' : 'Save*') : bm ? 'Disimpan' : 'Saved'}
             </button>
           </div>
 
+          <div className="flex justify-end text-xs gap-2 items-center">
+            <select
+              aria-label="Resume language"
+              className="bg-transparent"
+              value={language}
+              onChange={(e) => {
+                setLanguage(e.target.value as LanguageCode)
+                setDirty(true)
+              }}
+            >
+              <option value="en">English</option>
+              <option value="ms">Bahasa Melayu</option>
+            </select>
+          </div>
           {/* Sub-tabs */}
           <div className="flex items-center gap-1 bg-slate-100 dark:bg-zinc-800 p-1 rounded-lg">
             <button
@@ -304,7 +331,16 @@ export function ResumeStudio() {
                   : 'text-slate-600 dark:text-zinc-400'
               }`}
             >
-              <Edit3 className="w-3.5 h-3.5" /> Editor
+              <Edit3 className="w-3.5 h-3.5" /> {bm ? 'Penyunting' : 'Editor'}
+            </button>
+            <button
+              onClick={() => setLeftTab('design')}
+              className={
+                'flex-1 py-1.5 text-xs rounded-md ' +
+                (leftTab === 'design' ? 'bg-white text-teal-700 shadow-sm' : '')
+              }
+            >
+              {bm ? 'Reka bentuk' : 'Design'}
             </button>
             <button
               onClick={() => setLeftTab('ats')}
@@ -314,7 +350,7 @@ export function ResumeStudio() {
                   : 'text-slate-600 dark:text-zinc-400'
               }`}
             >
-              <BarChart3 className="w-3.5 h-3.5" /> ATS Score
+              <BarChart3 className="w-3.5 h-3.5" /> {bm ? 'Skor ATS' : 'ATS Score'}
               {atsReport && (
                 <span className="px-1.5 py-0.2 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-200 text-[10px] font-bold">
                   {atsReport.overall_score}%
@@ -329,7 +365,7 @@ export function ResumeStudio() {
                   : 'text-slate-600 dark:text-zinc-400'
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5" /> Auto-Tailor
+              <Sparkles className="w-3.5 h-3.5" /> {bm ? 'Suai automatik' : 'Auto-Tailor'}
             </button>
           </div>
         </div>
@@ -348,6 +384,8 @@ export function ResumeStudio() {
               jobDescription={workspaceDetail?.job_description || ''}
             />
           )}
+          {leftTab === 'editor' && <Extras data={resumeData} language={language} change={change} />}
+          {leftTab === 'design' && <Design data={resumeData} language={language} change={change} />}
           {leftTab === 'ats' && (
             <ATSPanel
               report={atsReport}
@@ -372,15 +410,11 @@ export function ResumeStudio() {
       </div>
 
       {/* Right Pane: Live A4 Preview */}
-      <div className="flex-1 h-full overflow-hidden">
+      <div className="lg:flex-1 shrink-0 h-full min-w-0 overflow-hidden">
         <LivePreview
-          resumeId={activeResumeId}
           data={resumeData}
+          bm={bm}
           templateId={templateId}
-          onTemplateChange={(tpl) => {
-            setTemplateId(tpl)
-            setDirty(true)
-          }}
           targetRole={workspaceDetail?.role_title || ''}
         />
       </div>

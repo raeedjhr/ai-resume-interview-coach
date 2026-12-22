@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import io
+import base64
+from PIL import Image as PILImage, ImageDraw, ImageOps
+from reportlab.lib.pagesizes import LETTER
+from reportlab.platypus import Image
 import re
 from xml.sax.saxutils import escape
 
@@ -26,7 +30,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from app.schemas import ResumeData, TemplateId
+from app.schemas import ResumeData, TemplateId, ResumeStyleConfig
 
 
 def sanitize_filename(full_name: str, target_role: str, doc_type: str, ext: str) -> str:
@@ -48,7 +52,11 @@ def _esc(text: str) -> str:
 
 def _contact_line(resume: ResumeData) -> str:
     c = resume.contact
-    parts = [p.strip() for p in [c.location, c.email, c.phone, c.linkedin, c.github, c.portfolio] if p and p.strip()]
+    parts = [
+        p.strip()
+        for p in [c.location, c.email, c.phone, c.linkedin, c.github, c.portfolio]
+        if p and p.strip()
+    ]
     return "  |  ".join(parts)
 
 
@@ -63,6 +71,7 @@ def _date_range(start: str, end: str, is_current: bool = False) -> str:
 # DOCX Helpers
 # ---------------------------------------------------------------------------
 
+
 def _add_bottom_border(paragraph, color_hex: str = "1E293B", size: str = "8") -> None:
     pPr = paragraph._p.get_or_add_pPr()
     pBdr = OxmlElement("w:pBdr")
@@ -75,510 +84,476 @@ def _add_bottom_border(paragraph, color_hex: str = "1E293B", size: str = "8") ->
     pPr.append(pBdr)
 
 
-def _docx_theme(template_id: TemplateId) -> dict:
-    if template_id == "modern":
-        return {
-            "font": "Calibri",
-            "accent_rgb": RGBColor(15, 118, 110),  # Teal-700
-            "accent_hex": "0F766E",
-            "name_size": 21,
-            "heading_align": WD_ALIGN_PARAGRAPH.LEFT,
-            "skills_first": False,
-        }
-    if template_id == "tech":
-        return {
-            "font": "Segoe UI",
-            "accent_rgb": RGBColor(30, 58, 138),  # Indigo/Blue-900
-            "accent_hex": "1E3A8A",
-            "name_size": 20,
-            "heading_align": WD_ALIGN_PARAGRAPH.LEFT,
-            "skills_first": True,
-        }
-    return {
-        "font": "Georgia",
-        "accent_rgb": RGBColor(17, 24, 39),  # Classic charcoal
-        "accent_hex": "111827",
-        "name_size": 21,
-        "heading_align": WD_ALIGN_PARAGRAPH.CENTER,
-        "skills_first": False,
+def _sections(d, s, bm):
+    def join(*values):
+        return " · ".join(v for v in values if v)
+
+    def dates(a, b):
+        return " – ".join(filter(None, [a, b]))
+
+    def entry(head="", detail="", bullets=()):
+        return [head, detail, *["• " + x for x in bullets if x]]
+
+    labels = {
+        "summary": (
+            ("Personal Profile", "Profil Peribadi")
+            if s.preset == "uk"
+            else ("Professional Summary", "Ringkasan Profesional")
+        ),
+        "experience": ("Experience", "Pengalaman Kerja"),
+        "projects": ("Projects", "Projek"),
+        "skills": ("Skills", "Kemahiran"),
+        "education": ("Education", "Pendidikan"),
+        "certifications": ("Certifications", "Pensijilan"),
+        "languages": ("Languages", "Bahasa"),
+        "personal_details": ("Personal details", "Maklumat peribadi"),
+        "awards": ("Awards & Co-curricular", "Anugerah & Kokurikulum"),
+        "references": ("References", "Rujukan"),
     }
+    fields = {
+        "notice_period": "Tempoh notis",
+        "availability": "Ketersediaan",
+        "transport": "Pengangkutan",
+        "driving_license": "Lesen memandu",
+        "nationality": "Kewarganegaraan",
+        "visa_status": "Status visa",
+        "date_of_birth": "Tarikh lahir",
+        "marital_status": "Status perkahwinan",
+        "expected_salary": "Gaji diminta",
+    }
+    personal = d.personal_details.model_dump()
+    rows = {
+        "summary": [entry("", d.summary)],
+        "experience": [
+            entry(
+                join(
+                    e.role,
+                    e.company,
+                    dates(
+                        e.start_date,
+                        ("Kini" if bm else "Present") if e.is_current else e.end_date,
+                    ),
+                ),
+                e.location,
+                e.bullets,
+            )
+            for e in d.experience
+        ],
+        "projects": [
+            entry(
+                join(e.name, e.role, e.date),
+                join(", ".join(e.tech_stack), e.url),
+                e.bullets,
+            )
+            for e in d.projects
+        ],
+        "skills": [
+            entry(
+                e.category,
+                join(
+                    ", ".join(e.items),
+                    (
+                        f"{e.proficiency}%"
+                        if s.skills == "proficiency-bars" and e.proficiency is not None
+                        else ""
+                    ),
+                ),
+            )
+            for e in d.skills
+        ],
+        "education": [
+            entry(
+                join(
+                    e.degree,
+                    e.field_of_study,
+                    e.institution,
+                    dates(e.start_date, e.end_date),
+                ),
+                join(e.location, "CGPA " + e.gpa if e.gpa else ""),
+                e.highlights,
+            )
+            for e in d.education
+        ],
+        "certifications": [
+            entry(join(e.name, e.issuer, e.date), e.credential_url)
+            for e in d.certifications
+        ],
+        "languages": [entry("", join(e.language, e.proficiency)) for e in d.languages],
+        "personal_details": [
+            entry(
+                "",
+                join(
+                    fields[k] if bm else k.replace("_", " ").capitalize(), personal[k]
+                ),
+            )
+            for k in s.fields
+            if k in fields and personal.get(k)
+        ],
+        "awards": [
+            entry(join(e.title, e.issuer, e.date), e.description) for e in d.awards
+        ],
+        "references": (
+            [
+                entry(
+                    "",
+                    (
+                        "Rujukan disediakan atas permintaan"
+                        if bm
+                        else "References available upon request"
+                    ),
+                )
+            ]
+            if d.references_on_request
+            else [
+                entry(e.name, join(e.title, e.company, e.email, e.phone))
+                for e in d.references
+            ]
+        ),
+    }
+    for c in d.custom_sections:
+        if c.id not in labels:
+            labels[c.id] = (c.title, c.title)
+            rows[c.id] = [
+                entry(join(i.heading, i.date), i.subheading, i.bullets) for i in c.items
+            ]
+    for k in dict.fromkeys([*s.order, *rows]):
+        entries = [e for e in rows.get(k, []) if any(e)]
+        if k not in s.hidden and entries:
+            yield k, s.titles.get(k) or labels[k][bm], entries
 
 
-def export_resume_docx(resume: ResumeData, template_id: TemplateId = "classic") -> bytes:
-    """Export an editable, ATS-readable .docx resume."""
-    theme = _docx_theme(template_id)
+def _photo(d, s):
+    if not s.photo or not d.photo_data_url:
+        return None
+    try:
+        raw = base64.b64decode(d.photo_data_url.split(",")[1], validate=True)
+        with PILImage.open(io.BytesIO(raw), formats=["JPEG", "PNG", "WEBP"]) as img:
+            if max(img.size) > 2048:
+                return None
+            w = {"sm": 128, "md": 180, "lg": 232}[s.photoSize]
+            h = round(w * 4 / 3) if s.shape == "passport" else w
+            scale = max(w / img.width, h / img.height) * s.zoom
+            x = (img.width - w / scale) * s.x / 100
+            y = (img.height - h / scale) * s.y / 100
+            image = img.convert("RGB").resize(
+                (w, h),
+                box=(
+                    max(0, x),
+                    max(0, y),
+                    min(img.width, x + w / scale),
+                    min(img.height, y + h / scale),
+                ),
+            )
+            if s.grayscale:
+                image = ImageOps.grayscale(image).convert("RGB")
+            radius = {"circle": w // 2, "rounded": 20}.get(s.shape, 0)
+            mask = PILImage.new("L", (w, h))
+            ImageDraw.Draw(mask).rounded_rectangle(
+                (0, 0, w - 1, h - 1), radius, fill=255
+            )
+            image.putalpha(mask)
+            if s.ring:
+                ImageDraw.Draw(image).rounded_rectangle(
+                    (0, 0, w - 1, h - 1), radius, outline=s.accent, width=4
+                )
+            out = io.BytesIO()
+            image.save(out, "PNG")
+            out.seek(0)
+            return out, w * 0.375, h * 0.375
+    except (OSError, ValueError, PILImage.DecompressionBombError):
+        return None
+
+
+def _contrast(accent):
+    r, g, b = bytes.fromhex(accent[1:])
+    return "111827" if r * 0.299 + g * 0.587 + b * 0.114 > 155 else "FFFFFF"
+
+
+def _settings(d, t, ats):
+    s = d.style_config or ResumeStyleConfig.legacy(t)
+    if ats:
+        s = s.model_copy(
+            update=dict(
+                layout="single-column",
+                photo=False,
+                align="left",
+                accent="#000000",
+                skills="categorized-inline",
+                heading="underline",
+                icons=False,
+                font="Arial",
+            )
+        )
+    return (
+        s,
+        LETTER if s.paper == "Letter" else A4,
+        {"narrow": 9, "standard": 14, "wide": 20}[s.margin] * mm,
+        {"compact": 9, "normal": 9.5, "comfortable": 11}[s.size],
+        {"tight": 1.18, "normal": 1.27, "relaxed": 1.55}[s.line],
+    )
+
+
+def _columns(s):
+    return s.layout.startswith("sidebar") or (
+        s.layout == "top-banner" and s.bannerColumns == 2
+    )
+
+
+def export_resume_docx(
+    resume: ResumeData,
+    template_id: TemplateId = "classic",
+    language="en",
+    ats_plain=False,
+) -> bytes:
+    s, (w, h), margin, size, line = _settings(resume, template_id, ats_plain)
     doc = Document()
+    page = doc.sections[0]
+    page.page_width, page.page_height = Pt(w), Pt(h)
+    page.left_margin = page.right_margin = page.top_margin = page.bottom_margin = Pt(
+        margin
+    )
+    style = doc.styles["Normal"]
+    style.font.name = s.font
+    style.font.size = Pt(size)
+    style.paragraph_format.line_spacing = line
+    style.paragraph_format.space_after = Pt(2)
 
-    for section in doc.sections:
-        section.page_width = Inches(8.27)  # A4
-        section.page_height = Inches(11.69)
-        section.top_margin = Inches(0.55)
-        section.bottom_margin = Inches(0.55)
-        section.left_margin = Inches(0.6)
-        section.right_margin = Inches(0.6)
-
-    normal_style = doc.styles["Normal"]
-    normal_style.font.name = theme["font"]
-    normal_style.font.size = Pt(9.5)
-    normal_style.font.color.rgb = RGBColor(31, 41, 55)
-
-    # Header
-    name_p = doc.add_paragraph()
-    name_p.alignment = theme["heading_align"]
-    name_p.paragraph_format.space_after = Pt(2)
-    name_run = name_p.add_run(resume.contact.full_name or "Your Name")
-    name_run.bold = True
-    name_run.font.size = Pt(theme["name_size"])
-    name_run.font.name = theme["font"]
-    name_run.font.color.rgb = theme["accent_rgb"]
-
-    if resume.contact.headline:
-        hl_p = doc.add_paragraph()
-        hl_p.alignment = theme["heading_align"]
-        hl_p.paragraph_format.space_after = Pt(2)
-        hl_run = hl_p.add_run(resume.contact.headline)
-        hl_run.font.size = Pt(10.5)
-        hl_run.font.color.rgb = RGBColor(75, 85, 99)
-
-    contact_str = _contact_line(resume)
-    if contact_str:
-        c_p = doc.add_paragraph()
-        c_p.alignment = theme["heading_align"]
-        c_p.paragraph_format.space_after = Pt(8)
-        c_run = c_p.add_run(contact_str)
-        c_run.font.size = Pt(8.5)
-        c_run.font.color.rgb = RGBColor(75, 85, 99)
-
-    def add_section_heading(title: str) -> None:
-        h = doc.add_paragraph()
-        h.paragraph_format.space_before = Pt(8)
-        h.paragraph_format.space_after = Pt(3)
-        h.paragraph_format.keep_with_next = True
-        r = h.add_run(title.upper())
-        r.bold = True
-        r.font.size = Pt(10)
-        r.font.name = theme["font"]
-        r.font.color.rgb = theme["accent_rgb"]
-        _add_bottom_border(h, theme["accent_hex"], "6")
-
-    def add_bullet(text: str) -> None:
-        p = doc.add_paragraph(style="List Bullet")
-        p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(1.5)
-        p.paragraph_format.left_indent = Inches(0.22)
-        r = p.add_run(text)
-        r.font.name = theme["font"]
-        r.font.size = Pt(9.2)
-
-    def add_summary() -> None:
-        if not resume.summary.strip():
+    def text(parent, value, bold=False, heading=0, center=False, inverse=False):
+        if not value:
             return
-        add_section_heading("Professional Summary")
-        p = doc.add_paragraph(resume.summary.strip())
-        p.paragraph_format.space_after = Pt(4)
+        p = parent.add_paragraph()
+        if center:
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run = p.add_run(value)
+        run.bold = bold
+        if inverse:
+            run.font.color.rgb = RGBColor.from_string(_contrast(s.accent))
+        elif heading:
+            run.font.color.rgb = RGBColor.from_string(s.accent[1:])
+        if heading:
+            run.font.size = Pt(heading)
+            p.paragraph_format.keep_with_next = True
+            p.paragraph_format.space_before = Pt(s.gap * 0.65)
+        return p
 
-    def add_skills() -> None:
-        if not resume.skills:
-            return
-        add_section_heading("Technical Skills" if template_id == "tech" else "Skills")
-        for cat in resume.skills:
-            if not cat.items and not cat.category:
-                continue
-            p = doc.add_paragraph()
-            p.paragraph_format.space_after = Pt(2)
-            if cat.category:
-                cr = p.add_run(f"{cat.category}: ")
-                cr.bold = True
-                cr.font.size = Pt(9.2)
-            ir = p.add_run(", ".join(cat.items))
-            ir.font.size = Pt(9.2)
+    def cells(fraction):
+        table = doc.add_table(rows=1, cols=2)
+        table.autofit = False
+        for i, f in enumerate((fraction, 1 - fraction)):
+            table.columns[i].width = table.cell(0, i).width = Pt((w - 2 * margin) * f)
+        return table.rows[0].cells
 
-    def add_experience() -> None:
-        if not resume.experience:
-            return
-        add_section_heading("Experience")
-        for exp in resume.experience:
-            head = doc.add_paragraph()
-            head.paragraph_format.space_before = Pt(4)
-            head.paragraph_format.space_after = Pt(1)
-            head.paragraph_format.keep_with_next = True
-            rr = head.add_run(f"{exp.role}")
-            rr.bold = True
-            rr.font.size = Pt(9.8)
-            if exp.company:
-                cr = head.add_run(f" — {exp.company}")
-                cr.font.size = Pt(9.5)
-                cr.font.color.rgb = RGBColor(55, 65, 81)
+    def shade(cell, fill):
+        el = OxmlElement("w:shd")
+        el.set(qn("w:fill"), fill)
+        cell._tc.get_or_add_tcPr().append(el)
 
-            meta_parts = [p for p in [exp.location, _date_range(exp.start_date, exp.end_date, exp.is_current)] if p]
-            if meta_parts:
-                meta = doc.add_paragraph("  |  ".join(meta_parts))
-                meta.paragraph_format.space_after = Pt(1.5)
-                meta.paragraph_format.keep_with_next = True
-                for run in meta.runs:
-                    run.italic = True
-                    run.font.size = Pt(8.5)
-                    run.font.color.rgb = RGBColor(107, 114, 128)
+    def picture(parent):
+        p = parent.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.add_run().add_picture(photo[0], width=Pt(photo[1]))
 
-            for b in exp.bullets:
-                if b.strip():
-                    add_bullet(b.strip())
-
-    def add_projects() -> None:
-        if not resume.projects:
-            return
-        add_section_heading("Projects")
-        for proj in resume.projects:
-            head = doc.add_paragraph()
-            head.paragraph_format.space_before = Pt(3)
-            head.paragraph_format.space_after = Pt(1)
-            head.paragraph_format.keep_with_next = True
-            nr = head.add_run(proj.name)
-            nr.bold = True
-            nr.font.size = Pt(9.6)
-            if proj.role:
-                rr = head.add_run(f" ({proj.role})")
-                rr.font.size = Pt(9)
-            if proj.date:
-                dr = head.add_run(f"  •  {proj.date}")
-                dr.font.size = Pt(8.5)
-                dr.font.color.rgb = RGBColor(107, 114, 128)
-            if proj.tech_stack:
-                tp = doc.add_paragraph(f"Tech: {', '.join(proj.tech_stack)}")
-                tp.paragraph_format.space_after = Pt(1)
-                tp.paragraph_format.keep_with_next = True
-                for run in tp.runs:
-                    run.font.size = Pt(8.5)
-                    run.font.color.rgb = theme["accent_rgb"]
-            for b in proj.bullets:
-                if b.strip():
-                    add_bullet(b.strip())
-
-    def add_education() -> None:
-        if not resume.education:
-            return
-        add_section_heading("Education")
-        for edu in resume.education:
-            head = doc.add_paragraph()
-            head.paragraph_format.space_before = Pt(3)
-            head.paragraph_format.space_after = Pt(1)
-            deg_label = " in ".join(p for p in [edu.degree, edu.field_of_study] if p)
-            dr = head.add_run(deg_label or edu.institution)
-            dr.bold = True
-            dr.font.size = Pt(9.5)
-            if edu.institution and deg_label:
-                ir = head.add_run(f" — {edu.institution}")
-                ir.font.size = Pt(9.3)
-            meta_parts = [p for p in [edu.location, _date_range(edu.start_date, edu.end_date), f"GPA: {edu.gpa}" if edu.gpa else ""] if p]
-            if meta_parts:
-                mp = doc.add_paragraph("  |  ".join(meta_parts))
-                mp.paragraph_format.space_after = Pt(1.5)
-                for run in mp.runs:
-                    run.italic = True
-                    run.font.size = Pt(8.5)
-                    run.font.color.rgb = RGBColor(107, 114, 128)
-            for h in edu.highlights:
-                if h.strip():
-                    add_bullet(h.strip())
-
-    def add_certifications() -> None:
-        if not resume.certifications:
-            return
-        add_section_heading("Certifications")
-        for cert in resume.certifications:
-            parts = [p for p in [cert.name, cert.issuer, cert.date] if p]
-            if parts:
-                add_bullet(" — ".join(parts))
-
-    add_summary()
-    if theme["skills_first"]:
-        add_skills()
-        add_projects()
-        add_experience()
-        add_education()
-        add_certifications()
-    else:
-        add_experience()
-        add_projects()
-        add_skills()
-        add_education()
-        add_certifications()
-
+    photo = _photo(resume, s)
+    columns = _columns(s)
+    in_side = columns and s.position == "sidebar-top"
+    header = doc
+    banner = s.layout == "top-banner"
+    if photo and not in_side:
+        if s.position == "top-center":
+            picture(doc)
+        else:
+            left = s.position == "top-left"
+            pair = cells(0.23 if left else 0.77)
+            picture(pair[0 if left else 1])
+            header = pair[1 if left else 0]
+    if banner:
+        if header is doc:
+            header = doc.add_table(rows=1, cols=1).cell(0, 0)
+        shade(header, s.accent[1:])
+    center = s.align == "center"
+    text(header, resume.contact.full_name, True, size * 2, center, banner)
+    text(header, resume.contact.headline, False, 0, center, banner)
+    text(header, _contact_line(resume), False, 0, center, banner)
+    main = side = doc
+    if columns:
+        left = s.layout != "sidebar-right"
+        a, b = cells(s.sidebarWidth / 100 if left else 1 - s.sidebarWidth / 100)
+        side, main = (a, b) if left else (b, a)
+        if s.surface != "white":
+            shade(side, s.accent[1:] if s.surface == "dark" else "EDF3F6")
+        if photo and in_side:
+            picture(side)
+    for k, label, entries in _sections(resume, s, language == "ms"):
+        target = side if columns and k in s.side else main
+        inverse = columns and target is side and s.surface == "dark"
+        label_target = target
+        if s.layout == "split-grid":
+            label_target, target = cells(0.26)
+        if s.layout == "formal-table":
+            box = doc.add_table(rows=1, cols=1)
+            box.style = "Table Grid"
+            label_target = target = box.cell(0, 0)
+        p = text(label_target, label, True, size + 1, inverse=inverse)
+        if p and s.heading == "underline" and not inverse:
+            _add_bottom_border(p, s.accent[1:])
+        for entry in entries:
+            for i, v in enumerate(entry):
+                text(target, v, i == 0, inverse=inverse)
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()
 
 
-# ---------------------------------------------------------------------------
-# PDF Helpers (ReportLab — selectable text, A4, clean KeepTogether page breaks)
-# ---------------------------------------------------------------------------
-
-def _pdf_theme(template_id: TemplateId) -> dict:
-    if template_id == "modern":
-        return {
-            "font": "Helvetica",
-            "font_bold": "Helvetica-Bold",
-            "font_italic": "Helvetica-Oblique",
-            "accent": colors.HexColor("#0F766E"),
-            "name_align": TA_LEFT,
-            "skills_first": False,
-        }
-    if template_id == "tech":
-        return {
-            "font": "Helvetica",
-            "font_bold": "Helvetica-Bold",
-            "font_italic": "Helvetica-Oblique",
-            "accent": colors.HexColor("#1E3A8A"),
-            "name_align": TA_LEFT,
-            "skills_first": True,
-        }
-    return {
-        "font": "Times-Roman",
-        "font_bold": "Times-Bold",
-        "font_italic": "Times-Italic",
-        "accent": colors.HexColor("#111827"),
-        "name_align": TA_CENTER,
-        "skills_first": False,
-    }
-
-
-def export_resume_pdf(resume: ResumeData, template_id: TemplateId = "classic") -> bytes:
-    """Export an ATS-readable selectable-text A4 PDF using ReportLab."""
-    theme = _pdf_theme(template_id)
+def export_resume_pdf(
+    resume: ResumeData,
+    template_id: TemplateId = "classic",
+    language="en",
+    ats_plain=False,
+) -> bytes:
+    s, paper, margin, size, line = _settings(resume, template_id, ats_plain)
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
         buf,
-        pagesize=A4,
-        leftMargin=14 * mm,
-        rightMargin=14 * mm,
-        topMargin=12 * mm,
-        bottomMargin=12 * mm,
-        title=f"{resume.contact.full_name or 'Resume'} - Resume",
-        author=resume.contact.full_name or "",
+        pagesize=paper,
+        leftMargin=margin,
+        rightMargin=margin,
+        topMargin=margin,
+        bottomMargin=margin,
     )
+    width = doc.width - 12
+    ink = colors.HexColor(s.accent)
+    serif = s.font in ("Georgia", "Merriweather", "Source Serif 4")
 
-    body_color = colors.HexColor("#1F2937")
-    muted = colors.HexColor("#4B5563")
-
-    s_name = ParagraphStyle(
-        "Name",
-        fontName=theme["font_bold"],
-        fontSize=18,
-        leading=21,
-        textColor=theme["accent"],
-        alignment=theme["name_align"],
-        spaceAfter=2,
-    )
-    s_headline = ParagraphStyle(
-        "Headline",
-        fontName=theme["font"],
-        fontSize=10,
-        leading=13,
-        textColor=muted,
-        alignment=theme["name_align"],
-        spaceAfter=2,
-    )
-    s_contact = ParagraphStyle(
-        "Contact",
-        fontName=theme["font"],
-        fontSize=8.2,
-        leading=11,
-        textColor=muted,
-        alignment=theme["name_align"],
-        spaceAfter=6,
-    )
-    s_sec = ParagraphStyle(
-        "Section",
-        fontName=theme["font_bold"],
-        fontSize=9.6,
-        leading=12,
-        textColor=theme["accent"],
-        spaceBefore=7,
-        spaceAfter=2,
-    )
-    s_body = ParagraphStyle(
-        "Body",
-        fontName=theme["font"],
-        fontSize=8.9,
-        leading=12.4,
-        textColor=body_color,
-        spaceAfter=2,
-    )
-    s_item_title = ParagraphStyle(
-        "ItemTitle",
-        fontName=theme["font_bold"],
-        fontSize=9.3,
-        leading=12,
-        textColor=colors.HexColor("#111827"),
-    )
-    s_item_date = ParagraphStyle(
-        "ItemDate",
-        fontName=theme["font_italic"],
-        fontSize=8.3,
-        leading=11,
-        textColor=muted,
-        alignment=TA_RIGHT,
-    )
-    s_sub = ParagraphStyle(
-        "Sub",
-        fontName=theme["font_italic"],
-        fontSize=8.3,
-        leading=11,
-        textColor=muted,
-        spaceAfter=1.5,
-    )
-    s_bullet = ParagraphStyle(
-        "Bullet",
-        fontName=theme["font"],
-        fontSize=8.8,
-        leading=12,
-        textColor=body_color,
-        leftIndent=10,
-        bulletIndent=2,
-        spaceAfter=1.4,
-    )
-
-    story: list = []
-    story.append(Paragraph(_esc(resume.contact.full_name or "Your Name"), s_name))
-    if resume.contact.headline:
-        story.append(Paragraph(_esc(resume.contact.headline), s_headline))
-    contact_str = _contact_line(resume)
-    if contact_str:
-        story.append(Paragraph(_esc(contact_str), s_contact))
-    if template_id == "modern":
-        story.append(HRFlowable(width="100%", thickness=1.2, color=theme["accent"], spaceAfter=5))
-
-    avail_width = A4[0] - 28 * mm
-
-    def add_heading(title: str) -> None:
-        story.append(Paragraph(_esc(title.upper()), s_sec))
-        story.append(HRFlowable(width="100%", thickness=0.6, color=theme["accent"], spaceAfter=3))
-
-    def row_header(left_html: str, right_text: str) -> Table:
-        tbl = Table(
-            [[Paragraph(left_html, s_item_title), Paragraph(_esc(right_text), s_item_date)]],
-            colWidths=[avail_width * 0.72, avail_width * 0.28],
+    def para(value, bold=False, heading=0, center=False, inverse=False):
+        font = (
+            ("Times-Bold" if bold else "Times-Roman")
+            if serif
+            else ("Helvetica-Bold" if bold else "Helvetica")
         )
-        tbl.setStyle(
-            TableStyle(
-                [
-                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                    ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                    ("TOPPADDING", (0, 0), (-1, -1), 1),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 0.5),
-                ]
+        style = ParagraphStyle(
+            "resume",
+            fontName=font,
+            fontSize=heading or size,
+            leading=(heading or size) * line,
+            textColor=(
+                colors.HexColor("#" + _contrast(s.accent))
+                if inverse
+                else ink if heading else colors.HexColor("#192536")
+            ),
+            alignment=TA_CENTER if center else TA_LEFT,
+            spaceBefore=s.gap * 0.65 if heading else 0,
+            spaceAfter=2,
+            keepWithNext=bool(heading),
+        )
+        return Paragraph(_esc(value), style)
+
+    def table(row, widths, extra=()):
+        return Table(
+            [row],
+            colWidths=widths,
+            splitInRow=1,
+            style=TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), *extra]),
+        )
+
+    center = s.align == "center"
+    banner = s.layout == "top-banner"
+    header = [
+        para(resume.contact.full_name, True, size * 2, center, banner),
+        para(resume.contact.headline, False, 0, center, banner),
+        para(_contact_line(resume), False, 0, center, banner),
+    ]
+    story = []
+    side = []
+    body = []
+    columns = _columns(s)
+    photo = _photo(resume, s)
+    if photo:
+        image = Image(*photo, mask="auto")
+        if columns and s.position == "sidebar-top":
+            side.append(image)
+        elif s.position == "top-center":
+            header.insert(0, image)
+        else:
+            pw = photo[1] + 14
+            left = s.position == "top-left"
+            row = [image, header] if left else [header, image]
+            widths = [pw, width - pw] if left else [width - pw, pw]
+            header = [
+                table(
+                    row,
+                    widths,
+                    [("BACKGROUND", (0, 0), (-1, -1), ink)] if banner else [],
+                )
+            ]
+            banner = False
+    if banner:
+        story.append(table([header], [width], [("BACKGROUND", (0, 0), (-1, -1), ink)]))
+    else:
+        story.extend(header)
+    for k, label, entries in _sections(resume, s, language == "ms"):
+        dest = side if columns and k in s.side else body
+        inverse = dest is side and s.surface == "dark"
+        title = para(
+            label.upper() if s.heading == "uppercase-minimal" else label,
+            True,
+            size + 1,
+            inverse=inverse,
+        )
+        blocks = []
+        for entry in entries:
+            parts = [para(v, i == 0, inverse=inverse) for i, v in enumerate(entry) if v]
+            blocks.extend(
+                parts
+                if columns or s.layout in ("split-grid", "formal-table")
+                else [KeepTogether(parts)]
             )
-        )
-        return tbl
-
-    def add_summary() -> None:
-        if not resume.summary.strip():
-            return
-        add_heading("Professional Summary")
-        story.append(Paragraph(_esc(resume.summary.strip()), s_body))
-
-    def add_skills() -> None:
-        if not resume.skills:
-            return
-        add_heading("Technical Skills" if template_id == "tech" else "Skills")
-        for cat in resume.skills:
-            if not cat.category and not cat.items:
-                continue
-            label = f"<b>{_esc(cat.category)}:</b> " if cat.category else ""
-            story.append(Paragraph(f"{label}{_esc(', '.join(cat.items))}", s_body))
-
-    def add_experience() -> None:
-        if not resume.experience:
-            return
-        add_heading("Experience")
-        for exp in resume.experience:
-            left = _esc(exp.role)
-            if exp.company:
-                left += f"  <font color='#4B5563'>|  {_esc(exp.company)}</font>"
-            block = [row_header(left, _date_range(exp.start_date, exp.end_date, exp.is_current))]
-            if exp.location:
-                block.append(Paragraph(_esc(exp.location), s_sub))
-            bullets = [b.strip() for b in exp.bullets if b.strip()]
-            if bullets:
-                block.append(Paragraph(_esc(bullets[0]), s_bullet, bulletText="•"))
-            story.append(KeepTogether(block))
-            for b in bullets[1:]:
-                story.append(Paragraph(_esc(b), s_bullet, bulletText="•"))
-            story.append(Spacer(1, 3))
-
-    def add_projects() -> None:
-        if not resume.projects:
-            return
-        add_heading("Projects")
-        for proj in resume.projects:
-            left = _esc(proj.name)
-            if proj.role:
-                left += f"  <font color='#4B5563'>({_esc(proj.role)})</font>"
-            block = [row_header(left, proj.date)]
-            if proj.tech_stack:
-                block.append(
-                    Paragraph(
-                        f"<font color='{theme['accent'].hexval()}'>Tech: {_esc(', '.join(proj.tech_stack))}</font>",
-                        s_sub,
+        if s.layout == "split-grid":
+            body.append(
+                table(
+                    [title, blocks],
+                    [width * 0.26, width * 0.74],
+                    [("LINEABOVE", (0, 0), (-1, -1), 0.5, ink)],
+                )
+            )
+        elif s.layout == "formal-table":
+            body.append(
+                table(
+                    [[title, *blocks]], [width], [("BOX", (0, 0), (-1, -1), 0.5, ink)]
+                )
+            )
+        else:
+            dest.append(title)
+            if s.heading == "underline":
+                dest.append(
+                    HRFlowable(
+                        width="100%",
+                        thickness=0.6,
+                        color=colors.white if inverse else ink,
+                        spaceAfter=3,
                     )
                 )
-            bullets = [b.strip() for b in proj.bullets if b.strip()]
-            if bullets:
-                block.append(Paragraph(_esc(bullets[0]), s_bullet, bulletText="•"))
-            story.append(KeepTogether(block))
-            for b in bullets[1:]:
-                story.append(Paragraph(_esc(b), s_bullet, bulletText="•"))
-            story.append(Spacer(1, 2.5))
-
-    def add_education() -> None:
-        if not resume.education:
-            return
-        add_heading("Education")
-        for edu in resume.education:
-            deg = " in ".join(p for p in [edu.degree, edu.field_of_study] if p)
-            left = _esc(deg or edu.institution)
-            if edu.institution and deg:
-                left += f"  <font color='#4B5563'>— {_esc(edu.institution)}</font>"
-            block = [row_header(left, _date_range(edu.start_date, edu.end_date))]
-            sub_parts = [p for p in [edu.location, f"GPA: {edu.gpa}" if edu.gpa else ""] if p]
-            if sub_parts:
-                block.append(Paragraph(_esc("  |  ".join(sub_parts)), s_sub))
-            story.append(KeepTogether(block))
-            for h in edu.highlights:
-                if h.strip():
-                    story.append(Paragraph(_esc(h.strip()), s_bullet, bulletText="•"))
-
-    def add_certifications() -> None:
-        if not resume.certifications:
-            return
-        add_heading("Certifications")
-        for cert in resume.certifications:
-            parts = [p for p in [cert.name, cert.issuer, cert.date] if p]
-            if parts:
-                story.append(Paragraph(_esc(" — ".join(parts)), s_bullet, bulletText="•"))
-
-    add_summary()
-    if theme["skills_first"]:
-        add_skills()
-        add_projects()
-        add_experience()
-        add_education()
-        add_certifications()
+            dest.extend(blocks)
+    if columns and side:
+        left = s.layout != "sidebar-right"
+        col = 0 if left else 1
+        sw = width * s.sidebarWidth / 100
+        fill = {
+            "dark": ink,
+            "white": colors.white,
+            "tinted": colors.HexColor("#edf3f6"),
+        }[s.surface]
+        story.append(
+            table(
+                [side, body] if left else [body, side],
+                [sw, width - sw] if left else [width - sw, sw],
+                [("BACKGROUND", (col, 0), (col, 0), fill)],
+            )
+        )
     else:
-        add_experience()
-        add_projects()
-        add_skills()
-        add_education()
-        add_certifications()
-
+        story.extend(body)
     doc.build(story)
     return buf.getvalue()
 
-
-# ---------------------------------------------------------------------------
-# Cover Letter Exporters
-# ---------------------------------------------------------------------------
 
 def export_cover_letter_docx(
     full_name: str,
@@ -682,7 +657,11 @@ def export_cover_letter_pdf(
     story = [Paragraph(_esc(full_name or "Applicant"), s_name)]
     if contact_line:
         story.append(Paragraph(_esc(contact_line), s_contact))
-    story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#0F766E"), spaceAfter=12))
+    story.append(
+        HRFlowable(
+            width="100%", thickness=1, color=colors.HexColor("#0F766E"), spaceAfter=12
+        )
+    )
     if subject:
         story.append(Paragraph(f"Subject: {_esc(subject)}", s_subject))
 

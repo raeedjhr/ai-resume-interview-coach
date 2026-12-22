@@ -125,7 +125,7 @@ async def analyze_ats_match(
     )
     user_prompt = (
         f"JOB DESCRIPTION:\n{job_description[:12000]}\n\n"
-        f"CANDIDATE RESUME JSON:\n{resume.model_dump_json(indent=2)[:16000]}"
+        f"CANDIDATE RESUME JSON:\n{resume.prompt_json()[:16000]}"
     )
     report = await client.generate_structured(system_prompt, user_prompt, ATSReport, temperature=0.2)
     report.detected_language = language
@@ -156,9 +156,11 @@ async def tailor_resume(
     )
     user_prompt = (
         f"TARGET JOB DESCRIPTION:\n{job_description[:12000]}\n\n"
-        f"CURRENT RESUME JSON:\n{resume.model_dump_json(indent=2)[:16000]}"
+        f"CURRENT RESUME JSON:\n{resume.prompt_json()[:16000]}"
     )
     result = await client.generate_structured(system_prompt, user_prompt, TailorResult, temperature=0.25)
+    for field in ("style_config", "photo_data_url", "personal_details", "languages", "awards", "references", "references_on_request", "custom_sections"):
+        setattr(result.tailored_resume, field, getattr(resume, field))
     result.new_ats_report.detected_language = language
     return result
 
@@ -227,6 +229,6 @@ async def generate_cover_letter(
         f"Role Title: {role_title or 'the advertised role'}\n"
         f"Extra Candidate Notes: {extra_notes or 'None'}\n\n"
         f"JOB DESCRIPTION:\n{job_description[:10000]}\n\n"
-        f"CANDIDATE RESUME JSON:\n{resume.model_dump_json(indent=2)[:14000]}"
+        f"CANDIDATE RESUME JSON:\n{resume.prompt_json()[:14000]}"
     )
     return await client.generate_structured(system_prompt, user_prompt, CoverLetterLLMOutput, temperature=0.5)

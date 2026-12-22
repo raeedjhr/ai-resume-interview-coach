@@ -1,11 +1,21 @@
+import {contrast} from '../components/resume/design'
 import {
-  AlignmentType,
-  BorderStyle,
-  Document,
-  Packer,
-  Paragraph,
-  TextRun,
-} from 'docx'
+  join,
+  plain,
+  sections,
+  styleFor,
+  paperSize,
+  margins,
+  sizes,
+  photoSize,
+  two,
+  leading,
+  type Section,
+} from '../components/resume/design'
+import { portrait } from '../components/resume/photo'
+import { contactParts } from '../components/resume/PlaceholderText'
+import { ImageRun, Table, TableRow, TableCell, WidthType, TableBorders, VerticalAlign } from 'docx'
+import { AlignmentType, Document, Packer, Paragraph, TextRun } from 'docx'
 import JSZip from 'jszip'
 import * as pdfjsLib from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -14,8 +24,7 @@ import type { ResumeData, TemplateId } from '../types'
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
 
 export function sanitizeFilename(fullName: string, role: string, docType: string, ext: string): string {
-  const clean = (raw: string) =>
-    (raw.match(/[A-Za-z0-9]+/g) || []).slice(0, 4).join('_')
+  const clean = (raw: string) => (raw.match(/[A-Za-z0-9]+/g) || []).slice(0, 4).join('_')
   const parts = [clean(fullName), clean(role), clean(docType)].filter(Boolean)
   return `${parts.length ? parts.join('_') : 'Document'}.${ext.replace(/^\./, '')}`
 }
@@ -28,7 +37,9 @@ export async function extractTextFromBrowserFile(file: File): Promise<string> {
     const zip = await JSZip.loadAsync(buffer)
     const xmlEntry = zip.file('word/document.xml')
     if (!xmlEntry) {
-      throw new Error('Could not read DOCX contents. Please ensure it is a valid Microsoft Word (.docx) file.')
+      throw new Error(
+        'Could not read DOCX contents. Please ensure it is a valid Microsoft Word (.docx) file.',
+      )
     }
     const xmlStr = await xmlEntry.async('string')
     const parser = new DOMParser()
@@ -39,7 +50,7 @@ export async function extractTextFromBrowserFile(file: File): Promise<string> {
         Array.from(p.getElementsByTagName('w:t'))
           .map((t) => t.textContent || '')
           .join('')
-          .trim()
+          .trim(),
       )
       .filter(Boolean)
     const text = lines.join('\n')
@@ -66,7 +77,7 @@ export async function extractTextFromBrowserFile(file: File): Promise<string> {
     const alnumCount = (combined.match(/[A-Za-z0-9]/g) || []).length
     if (doc.numPages > 0 && alnumCount < 40) {
       throw new Error(
-        'This PDF appears to be scanned or image-only (no selectable text found). Please upload a text-based PDF/DOCX or paste your details in "Build From Scratch".'
+        'This PDF appears to be scanned or image-only (no selectable text found). Please upload a text-based PDF/DOCX or paste your details in "Build From Scratch".',
       )
     }
     return combined
@@ -89,217 +100,188 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
 export async function exportResumeDocxBrowser(
   data: ResumeData,
   templateId: TemplateId,
-  targetRole = ''
-): Promise<void> {
-  const accentHex = templateId === 'modern' ? '0F766E' : templateId === 'tech' ? '1E3A8A' : '111827'
-  const font = templateId === 'classic' ? 'Georgia' : 'Calibri'
-  const align = templateId === 'classic' ? AlignmentType.CENTER : AlignmentType.LEFT
-  const children: Paragraph[] = []
-
-  children.push(
-    new Paragraph({
-      alignment: align,
-      spacing: { after: 60 },
-      children: [new TextRun({ text: data.contact.full_name || 'Your Name', bold: true, size: 36, font, color: accentHex })],
+  targetRole = '',
+  language: 'ms' | 'en' = 'en',
+  ats = false,
+) {
+  const visual = styleFor(data, templateId),
+    s = ats ? plain(visual) : visual
+  const [w, h] = paperSize(s).map((n) => Math.round((n * 1440) / 25.4)),
+    margin = Math.round((margins[s.margin] * 1440) / 25.4),
+    width = w - 2 * margin
+  const accent = s.accent.slice(1),
+    size = sizes[s.size] * 2
+  type Content = (Paragraph | Table)[]
+  function line(text: string, bold = false, head = 0, center = false, color?: string) {
+    return new Paragraph({
+      alignment: center ? AlignmentType.CENTER : AlignmentType.LEFT,
+      keepNext: !!head,
+      spacing: { before: head ? s.gap * 12 : 0, after: 36, line: Math.round(240 * leading[s.line]) },
+      children: [
+        new TextRun({
+          text,
+          bold,
+          color: color || (head ? accent : '192536'),
+          font: s.font,
+          size: head || size,
+        }),
+      ],
     })
-  )
-  if (data.contact.headline) {
-    children.push(
-      new Paragraph({
-        alignment: align,
-        spacing: { after: 60 },
-        children: [new TextRun({ text: data.contact.headline, size: 21, font, color: '4B5563' })],
-      })
-    )
   }
-  const contactLine = [
-    data.contact.location,
-    data.contact.email,
-    data.contact.phone,
-    data.contact.linkedin,
-    data.contact.github,
-    data.contact.portfolio,
+  function table(cells: Content[], widths: number[], border = false, fill: string[] = []) {
+    return new Table({
+      width: { size: widths.reduce((a, b) => a + b, 0), type: WidthType.DXA },
+      columnWidths: widths,
+      borders: border ? undefined : TableBorders.NONE,
+      rows: [
+        new TableRow({
+          children: cells.map(
+            (children, i) =>
+              new TableCell({
+                children,
+                verticalAlign: VerticalAlign.TOP,
+                width: { size: widths[i], type: WidthType.DXA },
+                shading: fill[i] ? { fill: fill[i] } : undefined,
+                margins: { left: 90, right: 90, top: 60, bottom: 60 },
+              }),
+          ),
+        }),
+      ],
+    })
+  }
+  const c = data.contact,
+    center = s.align === 'center',
+    banner = s.layout === 'top-banner',
+    inverse = banner ? contrast(s.accent) : undefined
+  const name = [
+    line(c.full_name, true, size * 2, center, inverse),
+    line(c.headline, false, 0, center, inverse),
   ]
-    .filter(Boolean)
-    .join('  |  ')
-  if (contactLine) {
-    children.push(
-      new Paragraph({
-        alignment: align,
-        spacing: { after: 140 },
-        children: [new TextRun({ text: contactLine, size: 17, font, color: '6B7280' })],
-      })
-    )
-  }
-
-  const addHeading = (title: string) => {
-    children.push(
-      new Paragraph({
-        spacing: { before: 160, after: 60 },
-        border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: accentHex } },
-        children: [new TextRun({ text: title.toUpperCase(), bold: true, size: 20, font, color: accentHex })],
-      })
-    )
-  }
-
-  const addBullet = (text: string) => {
-    if (!text.trim()) return
-    children.push(
-      new Paragraph({
-        bullet: { level: 0 },
-        spacing: { after: 40 },
-        children: [new TextRun({ text: text.trim(), size: 19, font, color: '1F2937' })],
-      })
-    )
-  }
-
-  const addSummary = () => {
-    if (!data.summary.trim()) return
-    addHeading('Professional Summary')
-    children.push(
-      new Paragraph({
-        spacing: { after: 80 },
-        children: [new TextRun({ text: data.summary.trim(), size: 19, font, color: '1F2937' })],
-      })
-    )
-  }
-
-  const addSkills = () => {
-    if (!data.skills.length) return
-    addHeading(templateId === 'tech' ? 'Technical Skills' : 'Skills')
-    for (const cat of data.skills) {
-      children.push(
-        new Paragraph({
-          spacing: { after: 40 },
-          children: [
-            ...(cat.category ? [new TextRun({ text: `${cat.category}: `, bold: true, size: 19, font })] : []),
-            new TextRun({ text: cat.items.join(', '), size: 19, font, color: '1F2937' }),
-          ],
-        })
-      )
+  const contact = contactParts(c)
+  const headerWidth =
+    width -
+    (s.photo &&
+    data.photo_data_url &&
+    s.position !== 'top-center' &&
+    !(s.position === 'sidebar-top' && two(s))
+      ? photoSize(s)[0] * 15 + 390
+      : 0)
+  const header: Content =
+    s.align === 'split'
+      ? [
+          table(
+            [name, contact.map((a) => line(a, false, 0, false, inverse))],
+            [Math.floor(headerWidth * 0.53), Math.ceil(headerWidth * 0.47)],
+            false,
+            banner ? [accent, accent] : [],
+          ),
+        ]
+      : [...name, line(contact.join(' | '), false, 0, center, inverse)]
+  const side: Content = [],
+    body: Content = []
+  let first: Content = header
+  if (s.photo && data.photo_data_url) {
+    const url = await portrait(data.photo_data_url, s),
+      [pw, ph] = photoSize(s)
+    const image = new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [
+        new ImageRun({
+          type: 'png',
+          data: Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0)),
+          transformation: { width: pw, height: Math.round(ph) },
+        }),
+      ],
+    })
+    if (s.position === 'sidebar-top' && two(s)) side.push(image)
+    else if (s.position === 'top-center') first = [image, ...header]
+    else {
+      const l = s.position === 'top-left',
+        p = pw * 15 + 210
+      first = [
+        table(
+          l ? [[image], [...header, new Paragraph('')]] : [[...header, new Paragraph('')], [image]],
+          l ? [p, width - p] : [width - p, p],
+          false,
+          banner ? [accent, accent] : [],
+        ),
+      ]
     }
   }
-
-  const addExperience = () => {
-    if (!data.experience.length) return
-    addHeading('Experience')
-    for (const exp of data.experience) {
-      children.push(
-        new Paragraph({
-          spacing: { before: 80, after: 20 },
-          children: [
-            new TextRun({ text: exp.role, bold: true, size: 20, font }),
-            ...(exp.company ? [new TextRun({ text: ` — ${exp.company}`, size: 19, font, color: '374151' })] : []),
-          ],
-        })
-      )
-      const dates = [exp.start_date, exp.is_current ? 'Present' : exp.end_date].filter(Boolean).join(' – ')
-      const meta = [exp.location, dates].filter(Boolean).join('  |  ')
-      if (meta) {
-        children.push(
-          new Paragraph({
-            spacing: { after: 30 },
-            children: [new TextRun({ text: meta, italics: true, size: 17, font, color: '6B7280' })],
-          })
+  const children: Content =
+    banner && !(first[0] instanceof Table)
+      ? [table([[...first, new Paragraph('')]], [width], false, [accent])]
+      : first
+  function add(r: Section) {
+    const sidebar = two(s) && s.side.includes(r.key),
+      dest = sidebar ? side : body
+    const color = sidebar && s.surface === 'dark' ? contrast(s.accent) : undefined
+    const label = line(
+      s.heading === 'uppercase-minimal' ? r.name.toUpperCase() : r.name,
+      true,
+      size + 2,
+      false,
+      color,
+    )
+    const lines: Paragraph[] = []
+    for (const e of r.entries) {
+      if (e.heading || e.date) lines.push(line(join(e.heading, e.date), true, 0, false, color))
+      if (e.detail) lines.push(line(e.detail, false, 0, false, color))
+      if (e.items)
+        lines.push(
+          line(
+            join(e.items.join(', '), s.skills === 'proficiency-bars' && e.level != null ? e.level + '%' : ''),
+            false,
+            0,
+            false,
+            color,
+          ),
         )
-      }
-      exp.bullets.forEach(addBullet)
+      for (const b of e.bullets || []) lines.push(line('• ' + b, false, 0, false, color))
     }
+    if (s.layout === 'split-grid')
+      dest.push(table([[label], lines], [Math.round(width * 0.25), width - Math.round(width * 0.25)]))
+    else if (s.layout === 'formal-table') dest.push(table([[label, ...lines]], [width], true))
+    else dest.push(label, ...lines)
   }
-
-  const addProjects = () => {
-    if (!data.projects.length) return
-    addHeading('Projects')
-    for (const proj of data.projects) {
-      children.push(
-        new Paragraph({
-          spacing: { before: 70, after: 20 },
-          children: [
-            new TextRun({ text: proj.name, bold: true, size: 19, font }),
-            ...(proj.date ? [new TextRun({ text: `  •  ${proj.date}`, size: 17, font, color: '6B7280' })] : []),
-          ],
-        })
-      )
-      if (proj.tech_stack.length) {
-        children.push(
-          new Paragraph({
-            spacing: { after: 20 },
-            children: [new TextRun({ text: `Tech: ${proj.tech_stack.join(', ')}`, size: 17, font, color: accentHex })],
-          })
-        )
-      }
-      proj.bullets.forEach(addBullet)
-    }
-  }
-
-  const addEducation = () => {
-    if (!data.education.length) return
-    addHeading('Education')
-    for (const edu of data.education) {
-      const deg = [edu.degree, edu.field_of_study].filter(Boolean).join(' in ')
-      children.push(
-        new Paragraph({
-          spacing: { before: 60, after: 20 },
-          children: [
-            new TextRun({ text: deg || edu.institution, bold: true, size: 19, font }),
-            ...(edu.institution && deg ? [new TextRun({ text: ` — ${edu.institution}`, size: 19, font })] : []),
-          ],
-        })
-      )
-      const meta = [edu.location, [edu.start_date, edu.end_date].filter(Boolean).join(' – '), edu.gpa ? `GPA: ${edu.gpa}` : '']
-        .filter(Boolean)
-        .join('  |  ')
-      if (meta) {
-        children.push(
-          new Paragraph({
-            spacing: { after: 30 },
-            children: [new TextRun({ text: meta, italics: true, size: 17, font, color: '6B7280' })],
-          })
-        )
-      }
-      edu.highlights.forEach(addBullet)
-    }
-  }
-
-  const addCerts = () => {
-    if (!data.certifications.length) return
-    addHeading('Certifications')
-    for (const c of data.certifications) {
-      addBullet([c.name, c.issuer, c.date].filter(Boolean).join(' — '))
-    }
-  }
-
-  addSummary()
-  if (templateId === 'tech') {
-    addSkills()
-    addProjects()
-    addExperience()
-  } else {
-    addExperience()
-    addProjects()
-    addSkills()
-  }
-  addEducation()
-  addCerts()
-
+  sections(data, s, language === 'ms').forEach(add)
+  if (side.length) {
+    const l = s.layout !== 'sidebar-right',
+      sw = Math.round((width * s.sidebarWidth) / 100),
+      fill = s.surface === 'dark' ? accent : s.surface === 'tinted' ? 'EDF3F6' : 'FFFFFF'
+    children.push(
+      table(
+        l ? [side, body] : [body, side],
+        l ? [sw, width - sw] : [width - sw, sw],
+        false,
+        l ? [fill, ''] : ['', fill],
+      ),
+    )
+  } else children.push(...body)
   const doc = new Document({
     sections: [
       {
-        properties: { page: { margin: { top: 720, bottom: 720, left: 780, right: 780 } } },
+        properties: {
+          page: {
+            size: { width: w, height: h },
+            margin: { top: margin, bottom: margin, left: margin, right: margin },
+          },
+        },
         children,
       },
     ],
   })
-  const blob = await Packer.toBlob(doc)
-  const filename = sanitizeFilename(data.contact.full_name || 'Resume', targetRole, 'Resume', 'docx')
-  triggerBlobDownload(blob, filename)
+  triggerBlobDownload(
+    await Packer.toBlob(doc),
+    sanitizeFilename(c.full_name || 'Resume', targetRole, ats ? 'ATS Resume' : 'Resume', 'docx'),
+  )
 }
 
 export async function exportCoverLetterDocxBrowser(
   fullName: string,
   subject: string,
   body: string,
-  role = ''
+  role = '',
 ): Promise<void> {
   const children: Paragraph[] = [
     new Paragraph({
@@ -312,7 +294,7 @@ export async function exportCoverLetterDocxBrowser(
       new Paragraph({
         spacing: { after: 160 },
         children: [new TextRun({ text: `Subject: ${subject}`, bold: true, size: 22 })],
-      })
+      }),
     )
   }
   for (const para of body.split(/\n\n+/)) {
@@ -322,7 +304,7 @@ export async function exportCoverLetterDocxBrowser(
         new Paragraph({
           spacing: { after: 140, line: 276 },
           children: [new TextRun({ text: cleaned, size: 21, color: '1F2937' })],
-        })
+        }),
       )
     }
   }
@@ -332,8 +314,7 @@ export async function exportCoverLetterDocxBrowser(
 }
 
 export function exportCoverLetterPdfPrint(fullName: string, subject: string, body: string): void {
-  const esc = (s: string) =>
-    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   const win = window.open('', '_blank', 'width=850,height=1000')
   if (!win) {
     window.print()

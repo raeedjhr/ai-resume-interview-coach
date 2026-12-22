@@ -37,12 +37,12 @@ export function extractJsonPayload(raw: string): string {
 function ensureConfigured(s: InternalSettings): void {
   if (s.provider === 'gemini' && !s.gemini_api_key.trim()) {
     throw new Error(
-      'Gemini API key is not set yet. Open Settings and add your free Google Gemini API key (stored only in this browser).'
+      'Gemini API key is not set yet. Open Settings and add your free Google Gemini API key (stored only in this browser).',
     )
   }
   if (s.provider === 'openai' && !s.openai_api_key.trim()) {
     throw new Error(
-      'OpenAI API key is not set yet. Open Settings and add your OpenAI API key, or switch to free Google Gemini.'
+      'OpenAI API key is not set yet. Open Settings and add your OpenAI API key, or switch to free Google Gemini.',
     )
   }
   if (s.provider === 'ollama' && !s.ollama_base_url.trim()) {
@@ -55,7 +55,7 @@ async function callLLMText(
   systemPrompt: string,
   userPrompt: string,
   jsonMode = false,
-  temperature = 0.35
+  temperature = 0.35,
 ): Promise<string> {
   ensureConfigured(s)
 
@@ -79,7 +79,10 @@ async function callLLMText(
     }
     const data = await resp.json()
     const parts = data?.candidates?.[0]?.content?.parts || []
-    const text = parts.map((p: { text?: string }) => p.text || '').join('').trim()
+    const text = parts
+      .map((p: { text?: string }) => p.text || '')
+      .join('')
+      .trim()
     if (!text) throw new Error('Gemini returned an empty response.')
     return text
   }
@@ -131,7 +134,7 @@ async function callLLMText(
     })
   } catch {
     throw new Error(
-      `Could not reach local Ollama at ${base} from the browser. Make sure Ollama is running with OLLAMA_ORIGINS="*" (or use a Gemini API key in Settings).`
+      `Could not reach local Ollama at ${base} from the browser. Make sure Ollama is running with OLLAMA_ORIGINS="*" (or use a Gemini API key in Settings).`,
     )
   }
   if (!resp.ok) {
@@ -147,7 +150,7 @@ async function generateStructured<T>(
   systemPrompt: string,
   userPrompt: string,
   schemaHint: string,
-  temperature = 0.3
+  temperature = 0.3,
 ): Promise<T> {
   const strictSys = `${systemPrompt}\n\nCRITICAL OUTPUT RULES:\n- Return ONLY valid JSON matching this shape (no markdown fences, no prose):\n${schemaHint}`
   let currentPrompt = userPrompt
@@ -177,7 +180,8 @@ const RESUME_SCHEMA_HINT = `{
 
 export async function testBrowserConnection(s: InternalSettings): Promise<ConnectionTestResponse> {
   const start = performance.now()
-  const model = s.provider === 'gemini' ? s.gemini_model : s.provider === 'openai' ? s.openai_model : s.ollama_model
+  const model =
+    s.provider === 'gemini' ? s.gemini_model : s.provider === 'openai' ? s.openai_model : s.ollama_model
   try {
     ensureConfigured(s)
     if (s.provider === 'ollama') {
@@ -224,13 +228,17 @@ export async function testBrowserConnection(s: InternalSettings): Promise<Connec
 export async function aiGenerateResume(
   s: InternalSettings,
   req: ResumeGenerateRequest,
-  language: LanguageCode
+  language: LanguageCode,
 ): Promise<ResumeData> {
   const sys = `You are an expert ATS resume writer. Write the entire resume in ${langName(language)}.
 NEVER fabricate fake companies, degrees, dates, or certifications. Where metrics are missing, insert editable bracket placeholders like [X%] or [N users].`
   const payload =
     req.mode === 'guided' && req.guided
-      ? JSON.stringify({ target_role: req.target_role, job_description: req.job_description, ...req.guided }, null, 2)
+      ? JSON.stringify(
+          { target_role: req.target_role, job_description: req.job_description, ...req.guided },
+          null,
+          2,
+        )
       : `Target Role: ${req.target_role}\nJob Description: ${req.job_description || 'N/A'}\nNotes:\n${req.quick_notes}`
   return generateStructured<ResumeData>(s, sys, payload, RESUME_SCHEMA_HINT, 0.35)
 }
@@ -238,7 +246,7 @@ NEVER fabricate fake companies, degrees, dates, or certifications. Where metrics
 export async function aiParseResume(
   s: InternalSettings,
   rawText: string,
-  language: LanguageCode
+  language: LanguageCode,
 ): Promise<ResumeData> {
   const sys = `You are a precision resume parser. Extract factual details faithfully in ${langName(language)}. Never invent missing dates, companies, degrees, or metrics.`
   return generateStructured<ResumeData>(s, sys, rawText.slice(0, 16000), RESUME_SCHEMA_HINT, 0.1)
@@ -248,16 +256,16 @@ export async function aiAnalyzeATS(
   s: InternalSettings,
   resume: ResumeData,
   jd: string,
-  language: LanguageCode
+  language: LanguageCode,
 ): Promise<ATSReport> {
   const sys = `You are an ATS scoring engine. Respond in ${langName(language)}. Score 0-100 across keyword_match, experience_alignment, impact_metrics, formatting_clarity, and overall_score.`
   const hint = `{"overall_score":0,"breakdown":{"keyword_match":0,"experience_alignment":0,"impact_metrics":0,"formatting_clarity":0},"matched_keywords":[""],"missing_keywords":[""],"bullet_suggestions":[{"section":"experience","item_label":"","original":"","suggested":"","reason":""}],"summary_feedback":"","detected_language":"${language}"}`
   const report = await generateStructured<ATSReport>(
     s,
     sys,
-    `JOB DESCRIPTION:\n${jd.slice(0, 10000)}\n\nRESUME:\n${JSON.stringify(resume).slice(0, 14000)}`,
+    `JOB DESCRIPTION:\n${jd.slice(0, 10000)}\n\nRESUME:\n${promptResume(resume).slice(0, 14000)}`,
     hint,
-    0.2
+    0.2,
   )
   report.detected_language = language
   return report
@@ -267,7 +275,7 @@ export async function aiTailorResume(
   s: InternalSettings,
   resume: ResumeData,
   jd: string,
-  language: LanguageCode
+  language: LanguageCode,
 ): Promise<TailorResult> {
   const sys = `You are an ethical ATS Resume Tailor. Write in ${langName(language)}.
 STRICT ANTI-HALLUCINATION: NEVER invent fake companies, titles, dates, degrees, certifications, or numbers. Insert editable placeholders like [X%] or [N users] where metrics are absent. Preserve exact item IDs from the original resume in section_diffs.`
@@ -275,10 +283,21 @@ STRICT ANTI-HALLUCINATION: NEVER invent fake companies, titles, dates, degrees, 
   const res = await generateStructured<TailorResult>(
     s,
     sys,
-    `JOB DESCRIPTION:\n${jd.slice(0, 10000)}\n\nCURRENT RESUME:\n${JSON.stringify(resume).slice(0, 14000)}`,
+    `JOB DESCRIPTION:\n${jd.slice(0, 10000)}\n\nCURRENT RESUME:\n${promptResume(resume).slice(0, 14000)}`,
     hint,
-    0.25
+    0.25,
   )
+  res.tailored_resume = {
+    ...res.tailored_resume,
+    photo_data_url: resume.photo_data_url,
+    style_config: resume.style_config,
+    personal_details: resume.personal_details,
+    languages: resume.languages,
+    awards: resume.awards,
+    references: resume.references,
+    references_on_request: resume.references_on_request,
+    custom_sections: resume.custom_sections,
+  }
   res.new_ats_report.detected_language = language
   return res
 }
@@ -289,12 +308,13 @@ export async function aiAssistSection(
   sectionType: string,
   content: string | string[],
   jobDescription: string,
-  language: LanguageCode
+  language: LanguageCode,
 ): Promise<SectionAssistResponse> {
   const taskMap: Record<AssistAction, string> = {
     strengthen: 'Rewrite with stronger action verbs and impact without inventing facts.',
     shorten: 'Tighten concisely while keeping key achievements and ATS keywords.',
-    quantify: 'Highlight measurable impact; insert editable placeholders like [X%] or [N users] where numbers are missing.',
+    quantify:
+      'Highlight measurable impact; insert editable placeholders like [X%] or [N users] where numbers are missing.',
     translate_en_ms: 'Translate naturally into professional Bahasa Melayu for resumes.',
     translate_ms_en: 'Translate naturally into crisp professional English for ATS resumes.',
   }
@@ -305,7 +325,7 @@ export async function aiAssistSection(
     sys,
     `Section: ${sectionType}\nJD: ${jobDescription.slice(0, 3000) || 'N/A'}\nContent:\n${JSON.stringify(content)}`,
     hint,
-    0.3
+    0.3,
   )
 }
 
@@ -317,16 +337,16 @@ export async function aiGenerateCoverLetter(
   roleTitle: string,
   tone: CoverLetterTone,
   language: LanguageCode,
-  extraNotes = ''
+  extraNotes = '',
 ): Promise<{ subject: string; body: string }> {
   const sys = `Write a concise (250-380 word), natural cover letter in ${langName(language)} with a ${tone.replace('_', ' ')} tone. Ground everything strictly in the candidate's real resume.`
   const hint = `{"subject":"","body":""}`
   return generateStructured<{ subject: string; body: string }>(
     s,
     sys,
-    `Company: ${company}\nRole: ${roleTitle}\nNotes: ${extraNotes}\nJD:\n${jd.slice(0, 8000)}\nRESUME:\n${JSON.stringify(resume).slice(0, 12000)}`,
+    `Company: ${company}\nRole: ${roleTitle}\nNotes: ${extraNotes}\nJD:\n${jd.slice(0, 8000)}\nRESUME:\n${promptResume(resume).slice(0, 12000)}`,
     hint,
-    0.45
+    0.45,
   )
 }
 
@@ -337,7 +357,7 @@ export async function aiOpeningQuestion(
   interviewType: InterviewType,
   difficulty: InterviewDifficulty,
   language: LanguageCode,
-  retryQuestions?: string[]
+  retryQuestions?: string[],
 ): Promise<string> {
   if (retryQuestions && retryQuestions.length > 0) {
     return language === 'ms'
@@ -348,9 +368,9 @@ export async function aiOpeningQuestion(
   const out = await generateStructured<{ question: string }>(
     s,
     sys,
-    `JD:\n${jd.slice(0, 6000) || 'General'}\nRESUME:\n${JSON.stringify(resume).slice(0, 9000)}`,
+    `JD:\n${jd.slice(0, 6000) || 'General'}\nRESUME:\n${promptResume(resume).slice(0, 9000)}`,
     `{"question":""}`,
-    0.55
+    0.55,
   )
   return out.question
 }
@@ -366,7 +386,7 @@ export async function aiEvaluateTurn(
   currentIdx: number,
   targetCount: number,
   followupUsed: boolean,
-  retryQuestions?: string[]
+  retryQuestions?: string[],
 ): Promise<{ should_followup: boolean; brief_acknowledgment: string; next_question: string }> {
   if (retryQuestions && retryQuestions.length > 0) {
     if (currentIdx < retryQuestions.length) {
@@ -390,9 +410,9 @@ export async function aiEvaluateTurn(
   }>(
     s,
     sys,
-    `TRANSCRIPT:\n${transcript}\n\nJD:\n${jd.slice(0, 5000)}\nRESUME:\n${JSON.stringify(resume).slice(0, 7000)}`,
+    `TRANSCRIPT:\n${transcript}\n\nJD:\n${jd.slice(0, 5000)}\nRESUME:\n${promptResume(resume).slice(0, 7000)}`,
     `{"should_followup":false,"brief_acknowledgment":"","next_question":""}`,
-    0.5
+    0.5,
   )
   if (followupUsed) out.should_followup = false
   return out
@@ -403,15 +423,15 @@ export async function aiHint(
   question: string,
   resume: ResumeData,
   jd: string,
-  language: LanguageCode
+  language: LanguageCode,
 ): Promise<InterviewHintResponse> {
   const sys = `You are a friendly interview coach whispering a concise hint in ${langName(language)}. Cite real roles/projects from the candidate's resume.`
   return generateStructured<InterviewHintResponse>(
     s,
     sys,
-    `QUESTION: ${question}\nJD:\n${jd.slice(0, 3000)}\nRESUME:\n${JSON.stringify(resume).slice(0, 7000)}`,
+    `QUESTION: ${question}\nJD:\n${jd.slice(0, 3000)}\nRESUME:\n${promptResume(resume).slice(0, 7000)}`,
     `{"hint":"","star_prompts":[""],"resume_references":[""]}`,
-    0.4
+    0.4,
   )
 }
 
@@ -422,7 +442,7 @@ export async function aiScorecard(
   jd: string,
   interviewType: InterviewType,
   difficulty: InterviewDifficulty,
-  language: LanguageCode
+  language: LanguageCode,
 ): Promise<InterviewScorecard> {
   const sys = `You are an expert interview evaluator creating a Post-Interview Scorecard in ${langName(language)} for a ${difficulty} ${interviewType} interview. Provide honest 0-100 scores, strengths, improvements, and personalized model answers grounded strictly in the candidate's resume. Put any question scoring < 75 into weak_question_prompts.`
   const hint = `{"overall_score":0,"readiness_label":"Developing","categories":{"relevance":0,"star_structure":0,"clarity":0,"role_depth":0,"communication":0},"executive_summary":"","top_strengths":[""],"priority_improvements":[""],"question_evaluations":[{"question_number":1,"question":"","user_answer":"","score":0,"strengths":[""],"improvements":[""],"model_answer":""}],"weak_question_prompts":[""]}`
@@ -430,9 +450,9 @@ export async function aiScorecard(
   const sc = await generateStructured<InterviewScorecard>(
     s,
     sys,
-    `MESSAGES:\n${transcript}\nJD:\n${jd.slice(0, 4000)}\nRESUME:\n${JSON.stringify(resume).slice(0, 8000)}`,
+    `MESSAGES:\n${transcript}\nJD:\n${jd.slice(0, 4000)}\nRESUME:\n${promptResume(resume).slice(0, 8000)}`,
     hint,
-    0.25
+    0.25,
   )
   if (!sc.weak_question_prompts || sc.weak_question_prompts.length === 0) {
     sc.weak_question_prompts = (sc.question_evaluations || [])
@@ -440,4 +460,14 @@ export async function aiScorecard(
       .map((e) => e.question)
   }
   return sc
+}
+
+function promptResume(resume: ResumeData) {
+  return JSON.stringify({
+    ...resume,
+    photo_data_url: undefined,
+    style_config: undefined,
+    personal_details: undefined,
+    references: undefined,
+  })
 }

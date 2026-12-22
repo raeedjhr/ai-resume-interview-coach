@@ -35,7 +35,7 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
 def _serialize_resume(row: Resume) -> ResumeOut:
-    content = ResumeData.model_validate_json(row.content_json)
+    content = row.resume_data()
     template_id: TemplateId = row.template_id if row.template_id in {"classic", "modern", "tech"} else "classic"  # type: ignore[assignment]
     lang = row.language if row.language in {"en", "ms"} else "en"
     return ResumeOut(
@@ -218,12 +218,13 @@ def export_pdf(
     resume_id: int,
     template: TemplateId | None = Query(default=None),
     role: str = Query(default=""),
+    ats_plain: bool = False,
     db: Session = Depends(get_db),
 ) -> Response:
     row = _get_resume_or_404(db, resume_id)
-    data = ResumeData.model_validate_json(row.content_json)
+    data = row.resume_data()
     tpl: TemplateId = template or (row.template_id if row.template_id in {"classic", "modern", "tech"} else "classic")  # type: ignore[assignment]
-    pdf_bytes = export_resume_pdf(data, tpl)
+    pdf_bytes = export_resume_pdf(data, tpl, row.language, ats_plain)
     target_role = role or data.contact.headline or "Resume"
     filename = sanitize_filename(data.contact.full_name or row.title, target_role if role else "", "Resume", "pdf")
     return Response(
@@ -238,12 +239,13 @@ def export_docx(
     resume_id: int,
     template: TemplateId | None = Query(default=None),
     role: str = Query(default=""),
+    ats_plain: bool = False,
     db: Session = Depends(get_db),
 ) -> Response:
     row = _get_resume_or_404(db, resume_id)
-    data = ResumeData.model_validate_json(row.content_json)
+    data = row.resume_data()
     tpl: TemplateId = template or (row.template_id if row.template_id in {"classic", "modern", "tech"} else "classic")  # type: ignore[assignment]
-    docx_bytes = export_resume_docx(data, tpl)
+    docx_bytes = export_resume_docx(data, tpl, row.language, ats_plain)
     target_role = role or data.contact.headline or ""
     filename = sanitize_filename(data.contact.full_name or row.title, target_role if role else "", "Resume", "docx")
     return Response(

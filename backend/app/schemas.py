@@ -21,12 +21,15 @@ CoverLetterTone = Literal["professional", "confident", "startup_friendly"]
 InterviewType = Literal["hr", "behavioral", "technical", "mixed"]
 InterviewDifficulty = Literal["friendly", "standard", "tough"]
 InterviewMode = Literal["text", "voice"]
-AssistAction = Literal["strengthen", "shorten", "quantify", "translate_en_ms", "translate_ms_en"]
+AssistAction = Literal[
+    "strengthen", "shorten", "quantify", "translate_en_ms", "translate_ms_en"
+]
 
 
 # ---------------------------------------------------------------------------
 # Resume Structured JSON
 # ---------------------------------------------------------------------------
+
 
 class ContactInfo(BaseModel):
     full_name: str = ""
@@ -61,6 +64,7 @@ class ProjectItem(BaseModel):
 
 
 class SkillCategory(BaseModel):
+    proficiency: int | None = Field(None, ge=0, le=100)
     id: str = Field(default_factory=lambda: new_id("skill"))
     category: str = ""
     items: list[str] = Field(default_factory=list)
@@ -86,7 +90,139 @@ class CertificationItem(BaseModel):
     credential_url: str = ""
 
 
+class PersonalDetails(BaseModel):
+    notice_period: str = ""
+    nationality: str = ""
+    visa_status: str = ""
+    driving_license: str = ""
+    date_of_birth: str = ""
+    marital_status: str = ""
+    expected_salary: str = ""
+    transport: str = ""
+    availability: str = ""
+
+
+class LanguageItem(BaseModel):
+    id: str = Field(default_factory=new_id)
+    language: str = ""
+    proficiency: str = ""
+
+
+class Award(BaseModel):
+    id: str = Field(default_factory=new_id)
+    title: str = ""
+    issuer: str = ""
+    date: str = ""
+    description: str = ""
+
+
+class Referee(BaseModel):
+    id: str = Field(default_factory=new_id)
+    name: str = ""
+    title: str = ""
+    company: str = ""
+    email: str = ""
+    phone: str = ""
+
+
+class CustomItem(BaseModel):
+    heading: str = ""
+    subheading: str = ""
+    date: str = ""
+    bullets: list[str] = Field(default_factory=list)
+
+
+class CustomSection(BaseModel):
+    id: str = Field(default_factory=new_id)
+    title: str = ""
+    items: list[CustomItem] = Field(default_factory=list)
+
+
+class ResumeStyleConfig(BaseModel):
+    preset: str = "my"
+    layout: Literal[
+        "single-column",
+        "sidebar-left",
+        "sidebar-right",
+        "top-banner",
+        "split-grid",
+        "formal-table",
+    ] = "single-column"
+    bannerColumns: Literal[1, 2] = 1
+    sidebarWidth: Literal[30, 35] = 30
+    surface: Literal["tinted", "white", "dark"] = "tinted"
+    align: Literal["left", "center", "split"] = "center"
+    accent: str = Field("#183153", pattern="^#[0-9a-fA-F]{6}$")
+    font: str = "Georgia"
+    size: Literal["compact", "normal", "comfortable"] = "normal"
+    line: Literal["tight", "normal", "relaxed"] = "normal"
+    paper: Literal["A4", "Letter"] = "A4"
+    margin: Literal["narrow", "standard", "wide"] = "standard"
+    gap: int = Field(9, ge=0, le=40)
+    heading: Literal[
+        "underline", "left-bar", "shaded-band", "uppercase-minimal", "boxed"
+    ] = "underline"
+    skills: Literal[
+        "categorized-inline", "pills", "two-column-list", "proficiency-bars"
+    ] = "categorized-inline"
+    icons: bool = False
+    dates: Literal["right", "inline"] = "right"
+    photo: bool = False
+    position: Literal["top-left", "top-right", "top-center", "sidebar-top"] = (
+        "top-right"
+    )
+    shape: Literal["circle", "rounded", "square", "passport"] = "passport"
+    photoSize: Literal["sm", "md", "lg"] = "md"
+    ring: bool = False
+    grayscale: bool = False
+    zoom: float = Field(1, ge=1, le=3)
+    x: int = Field(50, ge=0, le=100)
+    y: int = Field(50, ge=0, le=100)
+    fields: list[str] = ["notice_period"]
+    order: list[str] = []
+    hidden: list[str] = []
+    side: list[str] = ["skills", "languages", "certifications", "personal_details"]
+    titles: dict[str, str] = {}
+
+    @classmethod
+    def legacy(cls, template: str):
+        if template == "classic":
+            return cls()
+        tech = template == "tech"
+        return cls(
+            preset=template,
+            align="left",
+            font="Inter",
+            accent="#1d4ed8" if tech else "#0f766e",
+            order=["summary", "projects", "skills"] if tech else [],
+        )
+
+
 class ResumeData(BaseModel):
+    photo_data_url: str = Field(
+        "",
+        max_length=500000,
+        pattern="^(data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)?$",
+    )
+    style_config: ResumeStyleConfig | None = None
+    personal_details: PersonalDetails = Field(default_factory=PersonalDetails)
+    languages: list[LanguageItem] = Field(default_factory=list)
+    awards: list[Award] = Field(default_factory=list)
+    references: list[Referee] = Field(default_factory=list)
+    references_on_request: bool = False
+    custom_sections: list[CustomSection] = Field(default_factory=list)
+
+    def prompt_json(self) -> str:
+        return self.model_dump_json(
+            exclude={
+                "photo_data_url",
+                "style_config",
+                "personal_details",
+                "references",
+            },
+            indent=2,
+        )
+
     contact: ContactInfo = Field(default_factory=ContactInfo)
     summary: str = ""
     experience: list[ExperienceItem] = Field(default_factory=list)
@@ -99,6 +235,7 @@ class ResumeData(BaseModel):
 # ---------------------------------------------------------------------------
 # Resume API DTOs
 # ---------------------------------------------------------------------------
+
 
 class ResumeCreate(BaseModel):
     title: str = "Untitled Resume"
@@ -175,6 +312,7 @@ class SectionAssistResponse(BaseModel):
 # ATS Analysis & Auto-Tailor DTOs
 # ---------------------------------------------------------------------------
 
+
 class ATSScoreBreakdown(BaseModel):
     keyword_match: int = Field(default=0, ge=0, le=100)
     experience_alignment: int = Field(default=0, ge=0, le=100)
@@ -239,6 +377,7 @@ class ApplyTailorRequest(BaseModel):
 # Workspace DTOs
 # ---------------------------------------------------------------------------
 
+
 class WorkspaceCreate(BaseModel):
     title: str = ""
     company: str = ""
@@ -286,6 +425,7 @@ class WorkspaceDetailOut(WorkspaceSummaryOut):
 # Cover Letter DTOs
 # ---------------------------------------------------------------------------
 
+
 class CoverLetterGenerateRequest(BaseModel):
     workspace_id: int
     resume_id: Optional[int] = None
@@ -322,11 +462,14 @@ class CoverLetterLLMOutput(BaseModel):
 # Interview DTOs
 # ---------------------------------------------------------------------------
 
+
 class InterviewMessage(BaseModel):
     id: str = Field(default_factory=lambda: new_id("msg"))
     role: Literal["interviewer", "candidate"]
     content: str
-    timestamp: str = Field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
+    timestamp: str = Field(
+        default_factory=lambda: datetime.now().isoformat(timespec="seconds")
+    )
     question_number: Optional[int] = None
     is_followup: bool = False
     duration_seconds: Optional[int] = None
@@ -426,6 +569,7 @@ class OpeningQuestionLLMOutput(BaseModel):
 # ---------------------------------------------------------------------------
 # Settings DTOs
 # ---------------------------------------------------------------------------
+
 
 class SettingsOut(BaseModel):
     provider: ProviderName

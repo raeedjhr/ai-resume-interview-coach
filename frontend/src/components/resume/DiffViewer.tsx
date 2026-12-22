@@ -6,11 +6,25 @@ function buildMergedResume(
   original: ResumeData,
   tailored: ResumeData,
   diffs: SectionDiff[],
-  acceptedIds: Set<string>
+  acceptedIds: Set<string>,
 ): ResumeData {
-  // If all accepted, use full tailored resume cleanly
+  // The editor owns design, photo, private fields and manual proficiency ratings.
+  const skills = tailored.skills.map((skill) => ({
+    ...skill,
+    proficiency: original.skills.find((old) => old.id === skill.id || old.category === skill.category)
+      ?.proficiency,
+  }))
   if (diffs.length > 0 && acceptedIds.size === diffs.length) {
-    return tailored
+    return {
+      ...original,
+      summary: tailored.summary,
+      contact: { ...original.contact, headline: tailored.contact.headline },
+      skills,
+      experience: tailored.experience,
+      projects: tailored.projects,
+      education: tailored.education,
+      certifications: tailored.certifications,
+    }
   }
   const merged: ResumeData = JSON.parse(JSON.stringify(original)) as ResumeData
   for (const diff of diffs) {
@@ -26,7 +40,7 @@ function buildMergedResume(
       const oIdx = merged.projects.findIndex((p) => p.id === diff.item_id)
       if (tProj && oIdx >= 0) merged.projects[oIdx] = tProj
     } else if (diff.section === 'skills') {
-      merged.skills = tailored.skills
+      merged.skills = skills
     } else if (diff.section === 'contact' || diff.section === 'headline') {
       merged.contact.headline = tailored.contact.headline
     }
@@ -72,8 +86,8 @@ export function DiffViewer({
             One-Click Anti-Hallucination Auto-Tailor
           </h3>
           <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 max-w-md mx-auto leading-relaxed">
-            Rewrites your summary, experience, projects, and skills to match the Job Description—never inventing fake
-            companies, dates, or degrees. Missing metrics become editable{' '}
+            Rewrites your summary, experience, projects, and skills to match the Job Description—never
+            inventing fake companies, dates, or degrees. Missing metrics become editable{' '}
             <span className="placeholder-chip text-[11px]">[X%]</span> placeholders.
           </p>
         </div>
@@ -90,7 +104,7 @@ export function DiffViewer({
   }
 
   const acceptedIds = new Set(
-    tailorResult.section_diffs.filter((d) => decisions[d.id] !== 'reject').map((d) => d.id)
+    tailorResult.section_diffs.filter((d) => decisions[d.id] !== 'reject').map((d) => d.id),
   )
 
   return (
@@ -122,7 +136,7 @@ export function DiffViewer({
                 originalResume,
                 tailorResult.tailored_resume,
                 tailorResult.section_diffs,
-                acceptedIds
+                acceptedIds,
               )
               onApplyMerged(merged, acceptedIds.size > 0 ? tailorResult.new_ats_report : null)
             }}
@@ -167,7 +181,9 @@ export function DiffViewer({
                   <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-400 mr-2">
                     {diff.section}
                   </span>
-                  <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100">{diff.label}</span>
+                  <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100">
+                    {diff.label}
+                  </span>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <button

@@ -434,7 +434,7 @@ export const staticApi = {
     const db = loadDB()
     const rec = db.resumes.find((r) => r.id === id)
     if (!rec) throw new Error('Resume not found.')
-    await exportResumeDocxBrowser(rec.content, template, role)
+    await exportResumeDocxBrowser(rec.content, template, role,rec.language)
   },
 
   listCoverLetters: async (workspaceId?: number): Promise<CoverLetterRecord[]> => {
