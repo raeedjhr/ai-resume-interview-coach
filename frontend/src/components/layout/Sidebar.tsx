@@ -12,6 +12,7 @@ import {
   UserCheck,
 } from 'lucide-react'
 import { useState } from 'react'
+import { IS_STATIC_MODE } from '../../api/client'
 import { useApp } from '../../context/AppContext'
 import type { NavPage } from '../../types'
 
@@ -54,7 +55,7 @@ export function Sidebar() {
                 CareerCraft AI
               </div>
               <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-                Local-First Career Studio
+                {IS_STATIC_MODE ? 'Live Browser Mode' : 'Local-First Career Studio'}
               </div>
             </div>
           </div>

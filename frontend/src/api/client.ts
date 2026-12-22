@@ -23,6 +23,9 @@ import type {
   WorkspaceDetail,
   WorkspaceSummary,
 } from '../types'
+import { staticApi } from './staticApi'
+
+export const IS_STATIC_MODE = import.meta.env.VITE_STATIC_MODE === 'true'
 
 export class ApiError extends Error {
   status: number
@@ -104,7 +107,7 @@ async function downloadFile(path: string, fallbackName: string): Promise<void> {
   URL.revokeObjectURL(url)
 }
 
-export const api = {
+const backendApi = {
   // Health & Settings
   health: () => request<{ status: string }>('/api/health'),
   getSettings: () => request<SettingsData>('/api/settings'),
@@ -276,3 +279,5 @@ export const api = {
   finishInterview: (id: number) => request<InterviewSession>(`/api/interviews/${id}/finish`, { method: 'POST' }),
   deleteInterview: (id: number) => request<void>(`/api/interviews/${id}`, { method: 'DELETE' }),
 }
+
+export const api = IS_STATIC_MODE ? staticApi : backendApi

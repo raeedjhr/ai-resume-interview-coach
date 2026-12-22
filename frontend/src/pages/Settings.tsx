@@ -1,6 +1,6 @@
 import { CheckCircle2, Loader2, PlugZap, Save, XCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api } from '../api/client'
+import { IS_STATIC_MODE, api } from '../api/client'
 import { useApp } from '../context/AppContext'
 import type { ConnectionTestResponse, LanguagePreference, ProviderName } from '../types'
 
@@ -90,7 +90,9 @@ export function Settings() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-100">Settings</h1>
         <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
-          Configure your AI engine (Gemini, OpenAI, or local offline Ollama), default language, and voice options. All settings stay in your local SQLite database.
+          {IS_STATIC_MODE
+            ? 'Live Browser Mode: Your API keys, resumes, and interview history stay privately inside this browser (localStorage). Free Google Gemini API keys work directly in the browser with no server needed.'
+            : 'Configure your AI engine (Gemini, OpenAI, or local offline Ollama), default language, and voice options. All settings stay in your local SQLite database.'}
         </p>
       </div>
 
