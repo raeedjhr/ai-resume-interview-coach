@@ -6,20 +6,9 @@ export type CoverLetterTone = 'professional' | 'confident' | 'startup_friendly'
 export type InterviewType = 'hr' | 'behavioral' | 'technical' | 'mixed'
 export type InterviewDifficulty = 'friendly' | 'standard' | 'tough'
 export type InterviewMode = 'text' | 'voice'
-export type AssistAction =
-  | 'strengthen'
-  | 'shorten'
-  | 'quantify'
-  | 'translate_en_ms'
-  | 'translate_ms_en'
+export type AssistAction = 'strengthen' | 'shorten' | 'quantify' | 'translate_en_ms' | 'translate_ms_en'
 
-export type NavPage =
-  | 'dashboard'
-  | 'profile'
-  | 'studio'
-  | 'cover-letter'
-  | 'interview'
-  | 'settings'
+export type NavPage = 'dashboard' | 'profile' | 'studio' | 'cover-letter' | 'interview' | 'settings'
 
 export interface ContactInfo {
   full_name: string
@@ -54,6 +43,7 @@ export interface ProjectItem {
 }
 
 export interface SkillCategory {
+  proficiency?: number
   id: string
   category: string
   items: string[]
@@ -79,7 +69,64 @@ export interface CertificationItem {
   credential_url: string
 }
 
+export type PersonalField =
+  | 'notice_period'
+  | 'nationality'
+  | 'visa_status'
+  | 'driving_license'
+  | 'date_of_birth'
+  | 'marital_status'
+  | 'expected_salary'
+  | 'transport'
+  | 'availability'
+export interface ResumeStyleConfig {
+  preset: string
+  layout: 'single-column' | 'sidebar-left' | 'sidebar-right' | 'top-banner' | 'split-grid' | 'formal-table'
+  bannerColumns: 1 | 2
+  sidebarWidth: 30 | 35
+  surface: 'tinted' | 'dark' | 'white'
+  align: 'left' | 'center' | 'split'
+  accent: string
+  font: string
+  size: 'compact' | 'normal' | 'comfortable'
+  line: 'tight' | 'normal' | 'relaxed'
+  paper: 'A4' | 'Letter'
+  margin: 'narrow' | 'standard' | 'wide'
+  gap: number
+  heading: 'underline' | 'left-bar' | 'shaded-band' | 'uppercase-minimal' | 'boxed'
+  skills: 'categorized-inline' | 'pills' | 'two-column-list' | 'proficiency-bars'
+  icons: boolean
+  dates: 'right' | 'inline'
+  photo: boolean
+  position: 'top-left' | 'top-right' | 'top-center' | 'sidebar-top'
+  shape: 'circle' | 'rounded' | 'square' | 'passport'
+  photoSize: 'sm' | 'md' | 'lg'
+  ring: boolean
+  grayscale: boolean
+  zoom: number
+  x: number
+  y: number
+  fields: PersonalField[]
+  order: string[]
+  hidden: string[]
+  side: string[]
+  titles: Record<string, string>
+}
+export interface CustomItem {
+  heading: string
+  subheading: string
+  date: string
+  bullets: string[]
+}
 export interface ResumeData {
+  style_config?: ResumeStyleConfig
+  photo_data_url?: string
+  personal_details?: Partial<Record<PersonalField, string>>
+  languages?: { id: string; language: string; proficiency: string }[]
+  awards?: { id: string; title: string; issuer: string; date: string; description: string }[]
+  references?: { id: string; name: string; title: string; company: string; email: string; phone: string }[]
+  references_on_request?: boolean
+  custom_sections?: { id: string; title: string; items: CustomItem[] }[]
   contact: ContactInfo
   summary: string
   experience: ExperienceItem[]
