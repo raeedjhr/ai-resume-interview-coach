@@ -1,166 +1,137 @@
-import { Download, Eye, EyeOff, FileDown, Printer, ZoomIn, ZoomOut } from 'lucide-react'
-import { useState } from 'react'
-import { api } from '../../api/client'
+import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useApp } from '../../context/AppContext'
 import type { ResumeData, TemplateId } from '../../types'
-import { TemplateClassic } from './TemplateClassic'
-import { TemplateModern } from './TemplateModern'
-import { TemplateTech } from './TemplateTech'
-
-const TEMPLATES: { id: TemplateId; label: string }[] = [
-  { id: 'classic', label: 'Classic Executive' },
-  { id: 'modern', label: 'Modern Clean' },
-  { id: 'tech', label: 'Tech / Fresh Grad' },
-]
-
+import { ResumeRenderer } from './ResumeRenderer'
+import { margins, paperSize, plain, styleFor, two } from './design'
+import { portrait } from './photo'
+import { exportResumeDocxBrowser } from '../../api/staticDocs'
 export function LivePreview({
-  resumeId,
   data,
   templateId,
-  onTemplateChange,
+  bm,
   targetRole = '',
 }: {
-  resumeId: number | null
   data: ResumeData
   templateId: TemplateId
-  onTemplateChange: (t: TemplateId) => void
+  bm: boolean
   targetRole?: string
 }) {
   const { toast } = useApp()
-  const [zoom, setZoom] = useState(0.76)
-  const [highlightPlaceholders, setHighlightPlaceholders] = useState(true)
-  const [exporting, setExporting] = useState<'pdf' | 'docx' | null>(null)
-
-  const hasPlaceholders = JSON.stringify(data).match(/\[[^\]\n]{1,40}\]/) !== null
-
-  const handleExport = async (kind: 'pdf' | 'docx') => {
-    if (!resumeId) {
-      toast('Save the resume first before exporting.', 'info')
+  const [zoom, setZoom] = useState(0.76),
+    [highlight, setHighlight] = useState(true),
+    [ats, setAts] = useState(false)
+  const [image, setImage] = useState(''),
+    [pages, setPages] = useState(1)
+  const ref = useRef<HTMLDivElement>(null)
+  const visual = styleFor(data, templateId)
+  const s = ats ? plain(visual) : visual
+  const [w, h] = paperSize(s),
+    m = margins[s.margin]
+  const visualOnly =
+    two(visual) ||
+    visual.photo ||
+    visual.skills === 'proficiency-bars' ||
+    ['formal-table', 'split-grid'].includes(visual.layout) ||
+    visual.icons
+  const src = data.photo_data_url
+  const cfg = data.style_config
+  useEffect(() => {
+    let ignore = false
+    if (!src || !cfg?.photo) {
+      setImage('')
       return
     }
-    setExporting(kind)
+    portrait(src, cfg)
+      .then((v) => {
+        if (!ignore) setImage(v)
+      })
+      .catch(() => {
+        if (!ignore) setImage('')
+      })
+    return () => {
+      ignore = true
+    }
+  }, [src, cfg])
+  useEffect(() => {
+    const el = ref.current!
+    const ro = new ResizeObserver(([r]) =>
+      setPages(Math.max(1, Math.ceil((r.contentRect.height - 0.5) / (((h - 2 * m) * 96) / 25.4)))),
+    )
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [h, m])
+  useEffect(() => {
+    const restore = () => setAts(false)
+    window.addEventListener('afterprint', restore)
+    return () => window.removeEventListener('afterprint', restore)
+  }, [])
+  async function print(clean: boolean) {
+    if (!clean && src && visual.photo) {
+      const ready = await portrait(src, visual)
+      flushSync(() => setImage(ready))
+    }
+    await document.fonts.ready
+    flushSync(() => setAts(clean))
     try {
-      if (kind === 'pdf') {
-        await api.downloadResumePdf(resumeId, templateId, targetRole)
-      } else {
-        await api.downloadResumeDocx(resumeId, templateId, targetRole)
-      }
-      toast(`Downloaded clean ${kind.toUpperCase()} resume!`, 'success')
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Export failed.', 'error')
+      await Promise.all(Array.from(ref.current!.querySelectorAll('img')).map((img) => img.decode()))
+      window.print()
     } finally {
-      setExporting(null)
+      setAts(false)
     }
   }
-
+  async function word(clean: boolean) {
+    try {
+      await exportResumeDocxBrowser(data, templateId, targetRole, bm ? 'ms' : 'en', clean)
+    } catch {
+      toast(bm ? 'Eksport gagal' : 'Export failed', 'error')
+    }
+  }
   return (
-    <div className="flex flex-col h-full bg-slate-100/90 dark:bg-zinc-950/90 border-l border-slate-200 dark:border-zinc-800">
-      {/* Toolbar */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800">
-        <div className="flex items-center gap-1 bg-slate-100 dark:bg-zinc-800 p-1 rounded-lg">
-          {TEMPLATES.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => onTemplateChange(t.id)}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
-                templateId === t.id
-                  ? 'bg-white dark:bg-zinc-900 text-teal-700 dark:text-teal-300 shadow-sm'
-                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {hasPlaceholders && (
-            <button
-              onClick={() => setHighlightPlaceholders((h) => !h)}
-              title="Toggle highlight on editable [placeholders]"
-              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                highlightPlaceholders
-                  ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800'
-                  : 'bg-white dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-700'
-              }`}
-            >
-              {highlightPlaceholders ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-              <span className="hidden xl:inline">[X%]</span>
-            </button>
-          )}
-          <div className="flex items-center border border-slate-200 dark:border-zinc-700 rounded-lg overflow-hidden bg-white dark:bg-zinc-800">
-            <button
-              onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.08).toFixed(2))))}
-              className="p-1.5 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-300"
-              title="Zoom out"
-            >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </button>
-            <span className="px-2 text-[11px] font-mono text-slate-600 dark:text-zinc-300">
-              {Math.round(zoom * 100)}%
-            </span>
-            <button
-              onClick={() => setZoom((z) => Math.min(1.2, Number((z + 0.08).toFixed(2))))}
-              className="p-1.5 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-300"
-              title="Zoom in"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <button
-            onClick={() => window.print()}
-            title="Print A4"
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-700"
-          >
-            <Printer className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() => handleExport('docx')}
-            disabled={exporting !== null}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-700 disabled:opacity-60"
-          >
-            <FileDown className="w-3.5 h-3.5" />
-            {exporting === 'docx' ? '...' : 'DOCX'}
-          </button>
-          <button
-            onClick={() => handleExport('pdf')}
-            disabled={exporting !== null}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white shadow-sm disabled:opacity-60"
-          >
-            <Download className="w-3.5 h-3.5" />
-            {exporting === 'pdf' ? 'Exporting...' : 'PDF'}
-          </button>
-        </div>
+    <div className="flex flex-col h-full bg-slate-100 dark:bg-zinc-950">
+      <div className="cc-tools no-print bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-700">
+        <span className={visualOnly ? 'text-amber-700 bg-amber-50' : 'text-emerald-800 bg-emerald-50'}>
+          {visualOnly
+            ? bm
+              ? 'Visual / Hantar terus'
+              : 'Visual / Direct-Send'
+            : bm
+              ? 'Mesra ATS'
+              : 'ATS-Safe'}
+        </span>
+        <button onClick={() => setZoom(Math.max(0.3, zoom - 0.08))}>−</button>
+        {Math.round(zoom * 100)}%<button onClick={() => setZoom(Math.min(1.5, zoom + 0.08))}>+</button>
+        <button aria-pressed={highlight} onClick={() => setHighlight(!highlight)}>
+          [X%]
+        </button>
+        <button onClick={() => word(false)}>DOCX</button>
+        <button className="cc-primary" onClick={() => print(false)}>
+          {bm ? 'Cetak' : 'Print'} / PDF
+        </button>
+        <button onClick={() => print(true)}>{bm ? 'Salinan ATS' : 'Export ATS-Plain Copy'} · PDF</button>
+        <button onClick={() => word(true)}>{bm ? 'Salinan ATS' : 'ATS-Plain'} · DOCX</button>
       </div>
-
-      {/* Live A4 Sheet */}
-      <div className="flex-1 overflow-auto p-6 flex justify-center items-start">
-        <div
-          style={{
-            width: `${210 * zoom}mm`,
-            minHeight: `${297 * zoom}mm`,
-          }}
-          className="relative transition-all"
-        >
+      <style>{'@media print { @page { size: ' + s.paper + '; margin: ' + m + 'mm; } }'}</style>
+      <div className="overflow-auto flex-1 p-4">
+        <div className="mx-auto relative" style={{ width: w * zoom + 'mm' }}>
           <div
             id="a4-print-root"
-            style={{
-              width: '210mm',
-              minHeight: '297mm',
-              transform: `scale(${zoom})`,
-              transformOrigin: 'top left',
-            }}
-            className="bg-white shadow-xl border border-slate-200 rounded-sm overflow-hidden"
+            ref={ref}
+            className="bg-white shadow-lg relative"
+            style={{ zoom, width: w + 'mm', minHeight: h + 'mm', padding: m + 'mm' }}
           >
-            {templateId === 'classic' && (
-              <TemplateClassic data={data} highlightPlaceholders={highlightPlaceholders} />
-            )}
-            {templateId === 'modern' && (
-              <TemplateModern data={data} highlightPlaceholders={highlightPlaceholders} />
-            )}
-            {templateId === 'tech' && (
-              <TemplateTech data={data} highlightPlaceholders={highlightPlaceholders} />
-            )}
+            <ResumeRenderer data={data} s={s} bm={bm} image={image} highlight={highlight} />
+            {Array.from({ length: pages - 1 }, (_, i) => (
+              <div
+                key={i}
+                className="no-print absolute left-0 right-0 border-t border-dashed border-teal-600 text-right text-xs text-teal-700"
+                style={{ top: m + (i + 1) * (h - 2 * m) + 'mm' }}
+              >
+                <span className="bg-teal-50">
+                  {bm ? 'Halaman' : 'Page'} {i + 1} / {i + 2}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       </div>
