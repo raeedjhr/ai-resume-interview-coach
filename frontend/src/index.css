@@ -46,7 +46,7 @@ html.dark {
 @media print {
   @page {
     size: A4;
-    margin: 0;
+    margin: 10mm 0;
   }
 
   html,
@@ -57,25 +57,32 @@ html.dark {
     padding: 0 !important;
   }
 
-  body * {
-    visibility: hidden;
+  /* Remove screen-only layout boxes so the A4 sheet flows across pages. */
+  body :has(#a4-print-root) {
+    display: contents !important;
   }
 
-  #a4-print-root,
-  #a4-print-root * {
-    visibility: visible;
+  body :has(#a4-print-root) > :not(#a4-print-root):not(:has(#a4-print-root)) {
+    display: none !important;
   }
 
   #a4-print-root {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 210mm !important;
-    min-height: 297mm !important;
+    position: static !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    overflow: visible !important;
     transform: none !important;
     box-shadow: none !important;
     border: none !important;
     margin: 0 !important;
+  }
+
+  #a4-print-root > div {
+    padding-block: 0 !important;
+  }
+
+  #a4-print-root h2 {
+    break-after: avoid;
   }
 
   .resume-block {
