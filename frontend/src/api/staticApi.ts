@@ -94,7 +94,7 @@ export const staticApi = {
     if (payload.voice_enabled !== undefined) s.voice_enabled = payload.voice_enabled
     if (payload.voice_auto_speak !== undefined) s.voice_auto_speak = payload.voice_auto_speak
     if (payload.voice_rate !== undefined) s.voice_rate = payload.voice_rate
-    saveDB(db)
+    saveDB(db, true)
     return toSettingsOut(s)
   },
 
