@@ -6,7 +6,9 @@
 
 A complete, local-first web application that acts as an end-to-end **AI Career Companion**. Build an ATS-friendly resume from scratch or upload an existing PDF/DOCX, pair it with any target **Job Description (JD)**, get an instant **ATS Match Score & gap analysis**, **auto-tailor the entire resume with anti-hallucination guardrails**, generate a matching **Cover Letter**, export clean **selectable-text PDF & editable DOCX** files, and practice with an **interactive AI Mock Interviewer (Text & Voice)** in **English or Bahasa Melayu**.
 
-All profiles, resumes, job workspaces, cover letters, interview transcripts, and settings are stored locally in **SQLite**.
+On GitHub Pages, provider keys live in memory until you reload or close the tab. Older stored keys move into memory on first use. Use Clear keys in Settings to remove them immediately. Documents persist in browser storage shared by sites on the same origin.
+
+In server mode, all profiles, resumes, job workspaces, cover letters, interview transcripts, and settings are stored locally in **SQLite**.
 
 ---
 

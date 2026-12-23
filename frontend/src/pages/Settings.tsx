@@ -55,15 +55,15 @@ export function Settings() {
     return payload
   }
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.SyntheticEvent, clear = false) => {
     e.preventDefault()
     setSaving(true)
     try {
-      await api.updateSettings(buildPayload())
+      await api.updateSettings(clear ? { gemini_api_key: '', openai_api_key: '' } : buildPayload())
       setGeminiKey('')
       setOpenaiKey('')
       await refreshSettings()
-      toast('Settings saved locally to SQLite!', 'success')
+      toast(clear ? 'Keys cleared.' : IS_STATIC_MODE ? 'Browser settings saved.' : 'Settings saved locally.', 'success')
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Failed to save settings.', 'error')
     } finally {
@@ -92,12 +92,12 @@ export function Settings() {
         <button className="md:hidden text-sm underline" onClick={toggleTheme}>Use {theme === 'dark' ? 'light' : 'dark'} mode</button>
         <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
           {IS_STATIC_MODE
-            ? 'Live Browser Mode: Your API keys, resumes, and interview history stay privately inside this browser (localStorage). Free Google Gemini API keys work directly in the browser with no server needed.'
+            ? 'Documents and history stay in browser storage. Keys clear when you reload or close this tab. AI requests send the key and relevant content to your provider.'
             : 'Configure your AI engine (Gemini, OpenAI, or local offline Ollama), default language, and voice options. All settings stay in your local SQLite database.'}
         </p>
       </div>
 
-      <form onSubmit={handleSave} className="space-y-5">
+      <form onSubmit={e => handleSave(e)} className="space-y-5">
         {/* Provider Selection */}
         <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4 shadow-sm">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">AI Provider</h2>
@@ -130,7 +130,7 @@ export function Settings() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
-                  Gemini API Key {settings?.has_gemini_key && <span className="text-emerald-600">(Saved)</span>}
+                  Gemini API Key {settings?.has_gemini_key && <span className="text-emerald-600">{IS_STATIC_MODE ? '(In this tab)' : '(Saved)'}</span>}
                 </label>
                 <input
                   type="password"
@@ -156,7 +156,7 @@ export function Settings() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
-                  OpenAI API Key {settings?.has_openai_key && <span className="text-emerald-600">(Saved)</span>}
+                  OpenAI API Key {settings?.has_openai_key && <span className="text-emerald-600">{IS_STATIC_MODE ? '(In this tab)' : '(Saved)'}</span>}
                 </label>
                 <input
                   type="password"
@@ -295,6 +295,10 @@ export function Settings() {
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           Save Settings
         </button>
+        {IS_STATIC_MODE && (
+          <button type="button" disabled={saving} onClick={e => handleSave(e, true)}
+            className="px-4 py-3 text-sm font-semibold underline">Clear keys</button>
+        )}
       </form>
     </div>
   )

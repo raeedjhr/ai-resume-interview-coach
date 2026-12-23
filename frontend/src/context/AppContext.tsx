@@ -146,11 +146,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
       {/* Toast Notifications */}
-      <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none">
+      <div role="status" className="fixed top-4 md:top-auto md:bottom-5 right-5 left-5 md:left-auto z-50 flex flex-col gap-2 max-w-sm pointer-events-none">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto rounded-xl px-4 py-3 text-sm font-medium shadow-lg border backdrop-blur-sm transition-all ${
+            className={`rounded-xl px-4 py-3 text-sm font-medium shadow-lg border ${
               t.kind === 'error'
                 ? 'bg-red-50/95 text-red-800 border-red-200 dark:bg-red-950/90 dark:text-red-200 dark:border-red-800'
                 : t.kind === 'success'

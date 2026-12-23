@@ -155,6 +155,8 @@ export function defaultSettings(): InternalSettings {
   }
 }
 
+let tabKeys: Pick<StaticDB['settings'], 'gemini_api_key' | 'openai_api_key'> | undefined
+
 export function loadDB(): StaticDB {
   let db: StaticDB | null = null
   try {
@@ -176,11 +178,23 @@ export function loadDB(): StaticDB {
     }
   }
   for (const r of db.resumes) r.content.style_config = styleFor(r.content, r.template_id)
+  if (!tabKeys) {
+    const { gemini_api_key, openai_api_key } = db.settings
+    tabKeys = { gemini_api_key, openai_api_key }
+    // Migrate previously stored keys into this tab only.
+    if (gemini_api_key || openai_api_key) saveDB(db)
+  }
+  Object.assign(db.settings, tabKeys)
   return db
 }
 
-export function saveDB(db: StaticDB): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(db))
+export function saveDB(db: StaticDB, updateKeys = false): void {
+  const settings = { ...db.settings, gemini_api_key: '', openai_api_key: '' }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...db, settings }))
+  if (updateKeys) {
+    const { gemini_api_key, openai_api_key } = db.settings
+    tabKeys = { gemini_api_key, openai_api_key }
+  }
 }
 
 export function allocId(db: StaticDB): number {
