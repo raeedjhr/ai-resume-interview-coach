@@ -5,7 +5,6 @@ import type { ResumeData, TemplateId } from '../../types'
 import { ResumeRenderer } from './ResumeRenderer'
 import { margins, paperSize, plain, styleFor, two } from './design'
 import { portrait } from './photo'
-import { exportResumeDocxBrowser } from '../../api/staticDocs'
 export function LivePreview({
   data,
   templateId,
@@ -82,6 +81,7 @@ export function LivePreview({
   }
   async function word(clean: boolean) {
     try {
+      const { exportResumeDocxBrowser } = await import('../../api/staticDocs')
       await exportResumeDocxBrowser(data, templateId, targetRole, bm ? 'ms' : 'en', clean)
     } catch {
       toast(bm ? 'Eksport gagal' : 'Export failed', 'error')
@@ -99,9 +99,9 @@ export function LivePreview({
               ? 'Mesra ATS'
               : 'ATS-Safe'}
         </span>
-        <button onClick={() => setZoom(Math.max(0.3, zoom - 0.08))}>−</button>
-        {Math.round(zoom * 100)}%<button onClick={() => setZoom(Math.min(1.5, zoom + 0.08))}>+</button>
-        <button aria-pressed={highlight} onClick={() => setHighlight(!highlight)}>
+        <button aria-label="Zoom out" onClick={() => setZoom(Math.max(0.3, zoom - 0.08))}>−</button>
+        {Math.round(zoom * 100)}%<button aria-label="Zoom in" onClick={() => setZoom(Math.min(1.5, zoom + 0.08))}>+</button>
+        <button aria-label="Highlight placeholders" aria-pressed={highlight} onClick={() => setHighlight(!highlight)}>
           [X%]
         </button>
         <button onClick={() => word(false)}>DOCX</button>

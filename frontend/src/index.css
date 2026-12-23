@@ -420,3 +420,19 @@ html.dark {
   object-fit: contain;
   max-width: 100%;
 }
+
+:focus-visible { outline: 3px solid #0d9488; outline-offset: 2px }
+button:not(:disabled) { cursor: pointer }
+.bg-teal-600 { background-color:#0f766e }
+@media screen and (max-width:767px) {
+  .app-nav { width:100%; border:0; border-bottom:1px solid #94a3b855 }
+  .app-nav > div { display:none }
+  .app-nav nav { display:grid; grid-template-columns:repeat(6,1fr); padding:5px; gap:1px }
+  .app-nav nav button { padding:7px 0; margin:0; flex-direction:column; gap:4px; font-size:11px; line-height:14px }
+  .app-nav nav .sr-only { position:static; width:auto; height:auto; clip:auto; margin:0 }
+  main > .mx-auto { padding:16px }
+  main button { min-height:40px }
+  main select, main input { max-width:100% }
+  main .flex:not(.flex-col):has(>button) { flex-wrap:wrap }
+  main :is(input,textarea,select) { font-size:16px }
+}

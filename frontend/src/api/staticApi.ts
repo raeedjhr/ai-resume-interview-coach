@@ -24,12 +24,6 @@ import type {
   WorkspaceSummary,
 } from '../types'
 import {
-  exportCoverLetterDocxBrowser,
-  exportCoverLetterPdfPrint,
-  exportResumeDocxBrowser,
-  extractTextFromBrowserFile,
-} from './staticDocs'
-import {
   aiAnalyzeATS,
   aiAssistSection,
   aiEvaluateTurn,
@@ -385,7 +379,7 @@ export const staticApi = {
     templateId: TemplateId = 'classic'
   ): Promise<ResumeRecord> => {
     const db = loadDB()
-    const text = await extractTextFromBrowserFile(file)
+    const text = await (await import('./staticDocs')).extractTextFromBrowserFile(file)
     const lang = resolveLanguage(language, text)
     const content = await aiParseResume(db.settings, text, lang)
     const now = nowIso()
@@ -434,7 +428,7 @@ export const staticApi = {
     const db = loadDB()
     const rec = db.resumes.find((r) => r.id === id)
     if (!rec) throw new Error('Resume not found.')
-    await exportResumeDocxBrowser(rec.content, template, role,rec.language)
+    await (await import('./staticDocs')).exportResumeDocxBrowser(rec.content, template, role,rec.language)
   },
 
   listCoverLetters: async (workspaceId?: number): Promise<CoverLetterRecord[]> => {
@@ -510,6 +504,7 @@ export const staticApi = {
     const rec = db.coverLetters.find((c) => c.id === id)
     if (!rec) throw new Error('Cover letter not found.')
     const resume = rec.resume_id ? db.resumes.find((r) => r.id === rec.resume_id) : undefined
+    const { exportCoverLetterPdfPrint } = await import('./staticDocs')
     exportCoverLetterPdfPrint(resume?.content.contact.full_name || 'Applicant', rec.subject, rec.body)
   },
 
@@ -519,7 +514,7 @@ export const staticApi = {
     if (!rec) throw new Error('Cover letter not found.')
     const ws = db.workspaces.find((w) => w.id === rec.workspace_id)
     const resume = rec.resume_id ? db.resumes.find((r) => r.id === rec.resume_id) : undefined
-    await exportCoverLetterDocxBrowser(
+    await (await import('./staticDocs')).exportCoverLetterDocxBrowser(
       resume?.content.contact.full_name || 'Applicant',
       rec.subject,
       rec.body,
