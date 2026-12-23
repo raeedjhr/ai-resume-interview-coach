@@ -13,7 +13,6 @@ import type {
 } from '../types'
 
 const STORAGE_KEY = 'careercraft_static_v1'
-const AUTO_SEED_KEY = 'careercraft_demo_auto_seeded'
 
 export interface InternalSettings {
   provider: ProviderName
@@ -175,11 +174,6 @@ export function loadDB(): StaticDB {
       coverLetters: [],
       interviews: [],
     }
-  }
-  if (!localStorage.getItem(AUTO_SEED_KEY) && db.workspaces.length === 0 && db.resumes.length === 0) {
-    seedDemoIntoDB(db)
-    localStorage.setItem(AUTO_SEED_KEY, '1')
-    saveDB(db)
   }
   for (const r of db.resumes) r.content.style_config = styleFor(r.content, r.template_id)
   return db

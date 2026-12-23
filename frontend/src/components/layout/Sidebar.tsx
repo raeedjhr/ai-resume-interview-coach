@@ -7,7 +7,7 @@ import {
   Mic,
   Moon,
   Settings,
-  Sparkles,
+
   Sun,
   UserCheck,
 } from 'lucide-react'
@@ -18,7 +18,7 @@ import type { NavPage } from '../../types'
 
 const NAV_ITEMS: { id: NavPage; label: string; shortLabel: string; icon: typeof Briefcase }[] = [
   { id: 'dashboard', label: 'Job Workspaces', shortLabel: 'Jobs', icon: Briefcase },
-  { id: 'profile', label: 'Base Profile / Master', shortLabel: 'Profile', icon: UserCheck },
+  { id: 'profile', label: 'Master resume', shortLabel: 'Profile', icon: UserCheck },
   { id: 'studio', label: 'Resume Studio', shortLabel: 'Studio', icon: FileText },
   { id: 'cover-letter', label: 'Cover Letter', shortLabel: 'Letter', icon: Mail },
   { id: 'interview', label: 'Interview Coach', shortLabel: 'Coach', icon: Mic },
@@ -39,7 +39,7 @@ export function Sidebar() {
 
   return (
     <aside
-      className={`no-print flex flex-col shrink-0 border-r border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 transition-all duration-200 ${
+      className={`no-print flex flex-col shrink-0 border-r border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 app-nav ${
         collapsed ? 'w-[70px]' : 'w-60'
       }`}
     >
@@ -48,14 +48,14 @@ export function Sidebar() {
         {!collapsed && (
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-              <Sparkles className="w-4 h-4" />
+              <FileText className="w-4 h-4" />
             </div>
             <div className="min-w-0">
               <div className="text-sm font-semibold tracking-tight text-slate-900 dark:text-zinc-100 truncate">
                 CareerCraft AI
               </div>
               <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-                {IS_STATIC_MODE ? 'Live Browser Mode' : 'Local-First Career Studio'}
+                {IS_STATIC_MODE ? 'Saved in this browser' : 'Local-First Career Studio'}
               </div>
             </div>
           </div>
@@ -77,7 +77,7 @@ export function Sidebar() {
           const active = page === id
           return (
             <button
-              key={id}
+              key={id} aria-current={active ? 'page' : undefined}
               onClick={() => setPage(id)}
               title={collapsed ? label : undefined}
               className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
@@ -88,7 +88,7 @@ export function Sidebar() {
             >
               <Icon className="w-4 h-4 shrink-0" />
               {!collapsed ? (
-                <span className="truncate">{label}</span>
+                <><span className="hidden md:inline truncate">{label}</span><span className="md:hidden">{shortLabel}</span></>
               ) : (
                 <span className="sr-only">{shortLabel}</span>
               )}

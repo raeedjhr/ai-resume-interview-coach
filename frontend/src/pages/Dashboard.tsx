@@ -1,12 +1,10 @@
 import {
-  AlertCircle,
   Briefcase,
   FileText,
   Loader2,
   Mail,
   Mic,
   Plus,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react'
@@ -53,8 +51,8 @@ export function Dashboard() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!roleTitle.trim() && !company.trim()) {
-      toast('Enter a role title or company name.', 'info')
+    if (!roleTitle.trim()) {
+      toast('Enter a role title.', 'info')
       return
     }
     setCreating(true)
@@ -70,6 +68,7 @@ export function Dashboard() {
       setCompany('')
       setRoleTitle('')
       setJd('')
+      setBaseResumeId('')
       toast(`Created workspace: ${created.title}`, 'success')
       openWorkspaceInStudio(created.id, created.base_resume_id)
     } catch (err) {
@@ -99,7 +98,7 @@ export function Dashboard() {
             Job Workspaces
           </h1>
           <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
-            Each workspace tracks one application: Job Description, ATS Score, Tailored Resume, Cover Letter & Mock Interviews.
+            Keep your resume, letter and interview practice together for each job.
           </p>
         </div>
         <div className="flex items-center gap-2.5">
@@ -108,7 +107,7 @@ export function Dashboard() {
             disabled={seeding}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:border-teal-400 disabled:opacity-60"
           >
-            {seeding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-teal-600" />}
+            {seeding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Briefcase className="w-3.5 h-3.5 text-teal-600" />}
             Load Sample Demo
           </button>
           <button
@@ -120,52 +119,22 @@ export function Dashboard() {
         </div>
       </div>
 
-      {/* API Setup Banner */}
-      {settings && !settings.is_configured && (
-        <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div>
-              <div className="text-sm font-semibold text-amber-900 dark:text-amber-200">
-                Connect an AI Provider to Unlock Generation & Coaching
-              </div>
-              <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
-                Add a Gemini API key, OpenAI API key, or point to local Ollama in Settings. You can still load the sample demo anytime!
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => setPage('settings')}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shrink-0"
-          >
-            Configure AI Settings
-          </button>
-        </div>
-      )}
-
       {/* Workspace Cards */}
       {workspaces.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/50 p-12 text-center space-y-4">
+        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/50 p-6 sm:p-12 text-center space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center mx-auto">
             <Briefcase className="w-6 h-6" />
           </div>
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-zinc-100">
-              Start your first job application workspace
+              Start with your resume
             </h2>
             <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1 max-w-md mx-auto">
-              Create a master resume from scratch or upload a PDF/DOCX, or click <strong>Load Sample Demo</strong> to explore
-              both English (Grab) and Bahasa Melayu (Petronas) workspaces right away.
+              Upload a PDF or DOCX, or write your resume here. You can reuse it for each application.
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-2.5">
-            <button
-              onClick={handleLoadDemo}
-              disabled={seeding}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white"
-            >
-              <Sparkles className="w-3.5 h-3.5" /> Load Sample Demo
-            </button>
+
             <button
               onClick={() => setPage('profile')}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200"
@@ -175,11 +144,11 @@ export function Dashboard() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid gap-3">
           {workspaces.map((ws) => (
             <div
               key={ws.id}
-              className="group rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 flex flex-col justify-between gap-4 shadow-sm hover:border-teal-400/80 dark:hover:border-teal-700 transition-all"
+              className="group rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 flex flex-col justify-between gap-4 lg:flex-row lg:items-center hover:border-teal-400/80 dark:hover:border-teal-700 transition-colors"
             >
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
@@ -204,7 +173,7 @@ export function Dashboard() {
                   </div>
                   <button
                     onClick={() => handleDelete(ws.id, ws.title)}
-                    className="opacity-0 group-hover:opacity-100 p-1 rounded text-slate-400 hover:text-red-500 transition-opacity"
+                    className="opacity-100 p-1 rounded text-slate-400 hover:text-red-500 transition-opacity"
                     title="Delete workspace"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -239,7 +208,7 @@ export function Dashboard() {
               </div>
 
               {/* Actions */}
-              <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-100 dark:border-zinc-800">
+              <div className="grid grid-cols-3 lg:min-w-64 gap-1.5 pt-2 border-t border-slate-100 dark:border-zinc-800">
                 <button
                   onClick={() => openWorkspaceInStudio(ws.id, ws.tailored_resume_id || ws.base_resume_id)}
                   className="inline-flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-medium bg-teal-50 text-teal-700 hover:bg-teal-100 dark:bg-teal-950/50 dark:text-teal-300 dark:hover:bg-teal-950"
@@ -264,9 +233,10 @@ export function Dashboard() {
         </div>
       )}
 
+      {settings && !settings.is_configured && <p className="text-sm text-slate-600 dark:text-zinc-300">Writing suggestions and interview practice require a provider. <button className="underline" onClick={() => setPage('settings')}>Open settings</button></p>}
       {/* Create Workspace Modal */}
       {showNewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <dialog ref={node => {if (node && !node.open) node.showModal()}} aria-label="New Job Workspace" onCancel={() => setShowNewModal(false)} className="m-auto w-[min(32rem,94vw)] rounded-xl bg-transparent text-inherit backdrop:bg-black/45">
           <form
             onSubmit={handleCreate}
             className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4"
@@ -276,26 +246,26 @@ export function Dashboard() {
               <button
                 type="button"
                 onClick={() => setShowNewModal(false)}
-                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500"
+                aria-label="Close" className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">Role Title</label>
+                <label htmlFor="job-0" className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">Role Title</label>
                 <input
                   required
-                  value={roleTitle}
+                  id="job-0" value={roleTitle}
                   onChange={(e) => setRoleTitle(e.target.value)}
                   placeholder="Frontend Developer"
                   className="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">Company</label>
+                <label htmlFor="job-1" className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">Company</label>
                 <input
-                  value={company}
+                  id="job-1" value={company}
                   onChange={(e) => setCompany(e.target.value)}
                   placeholder="Grab"
                   className="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
@@ -304,11 +274,11 @@ export function Dashboard() {
             </div>
             {baseResumes.length > 0 && (
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
+                <label htmlFor="job-2" className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
                   Starting Master Resume
                 </label>
                 <select
-                  value={baseResumeId}
+                  id="job-2" value={baseResumeId}
                   onChange={(e) => setBaseResumeId(e.target.value ? Number(e.target.value) : '')}
                   className="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
                 >
@@ -322,14 +292,14 @@ export function Dashboard() {
               </div>
             )}
             <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
+              <label htmlFor="job-3" className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
                 Job Description (English or Bahasa Melayu — auto-detected)
               </label>
               <textarea
                 rows={7}
-                value={jd}
+                id="job-3" value={jd}
                 onChange={(e) => setJd(e.target.value)}
-                placeholder="Paste the full job posting here for instant ATS scoring, Auto-Tailor, Cover Letter, and tailored Mock Interviews..."
+                placeholder="Paste the job posting here."
                 className="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
               />
             </div>
@@ -351,7 +321,7 @@ export function Dashboard() {
               </button>
             </div>
           </form>
-        </div>
+        </dialog>
       )}
     </div>
   )

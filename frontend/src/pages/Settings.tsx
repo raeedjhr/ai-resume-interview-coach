@@ -8,7 +8,7 @@ const inputCls =
   'w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500'
 
 export function Settings() {
-  const { settings, refreshSettings, toast } = useApp()
+  const { theme, toggleTheme, settings, refreshSettings, toast } = useApp()
   const [provider, setProvider] = useState<ProviderName>('gemini')
   const [geminiKey, setGeminiKey] = useState('')
   const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash')
@@ -89,6 +89,7 @@ export function Settings() {
     <div className="max-w-3xl mx-auto p-6 lg:p-8 space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-100">Settings</h1>
+        <button className="md:hidden text-sm underline" onClick={toggleTheme}>Use {theme === 'dark' ? 'light' : 'dark'} mode</button>
         <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
           {IS_STATIC_MODE
             ? 'Live Browser Mode: Your API keys, resumes, and interview history stay privately inside this browser (localStorage). Free Google Gemini API keys work directly in the browser with no server needed.'

@@ -2,7 +2,7 @@
 
 > **Live Demo (Free on GitHub Pages):** https://raeedjhr.github.io/ai-resume-interview-coach/
 >
-> Runs directly in your browser with automatic sample demo data (English & Bahasa Melayu), client-side PDF/DOCX parsing & DOCX export, printable vector A4 PDFs, and `localStorage` persistence. Add your own free **Google Gemini API key** in **Settings** to unlock live AI generation and mock interviews! *(Your API key stays strictly inside your own browser.)*
+> Runs directly in your browser with optional sample data (English & Bahasa Melayu), client-side PDF/DOCX parsing & DOCX export, printable vector A4 PDFs, and `localStorage` persistence. Add your own free **Google Gemini API key** in **Settings** to enable AI generation and mock interviews! *(Requests send your key and relevant content directly to the selected provider.)*
 
 A complete, local-first web application that acts as an end-to-end **AI Career Companion**. Build an ATS-friendly resume from scratch or upload an existing PDF/DOCX, pair it with any target **Job Description (JD)**, get an instant **ATS Match Score & gap analysis**, **auto-tailor the entire resume with anti-hallucination guardrails**, generate a matching **Cover Letter**, export clean **selectable-text PDF & editable DOCX** files, and practice with an **interactive AI Mock Interviewer (Text & Voice)** in **English or Bahasa Melayu**.
 

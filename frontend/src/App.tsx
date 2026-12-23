@@ -11,9 +11,9 @@ function AppShell() {
   const { page } = useApp()
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
+    <div className="flex flex-col md:flex-row h-dvh w-full overflow-hidden bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
       <Sidebar />
-      <main className={`flex-1 min-w-0 ${page === 'studio' ? 'overflow-hidden h-full' : 'overflow-y-auto h-full'}`}>
+      <main key={page} className={`flex-1 min-w-0 ${page === 'studio' ? 'overflow-hidden h-full' : 'overflow-y-auto h-full'}`}>
         {page === 'dashboard' && <Dashboard />}
         {page === 'profile' && <BaseProfilePage />}
         {page === 'studio' && <ResumeStudio />}
